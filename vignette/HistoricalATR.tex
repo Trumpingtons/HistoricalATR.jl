@@ -72,20 +72,28 @@ classification (CTC, \nmcite{graves2006}{Graves, Fernández, Gomez and Schmidhub
 \nmcite{pinche2026}{Pinche and 13 coauthors (2026)}, is one of them, trained on the CATMuS Medieval corpus
 (\nmcite{clerice2024}{Clérice and 17 coauthors, 2024}): its transcriptions are graphematic, abbreviations kept as
 written and each diacritic a character of its own (NFD). HistoricalATR reads both models from the Core ML files in
-which Kraken saves them, and does with them what Kraken 7.2 does.
+which Kraken saves them, and does with them what Kraken 7.2 does. Neither is bundled with the package: blla, published
+with Kraken under the Apache 2.0 licence, is downloaded from Kraken's repository as Kraken 7.2 ships it, and CATMuS
+Medieval, under the Creative Commons Attribution 4.0 licence, from Zenodo, each checked by its SHA-256 checksum, and
+both keep their licences.
 
 \nmsection{From a page image to its text}
 \begin{valuetable}{@{}P{25mm} P{40mm} L@{}}
 Step & Function & What it computes \\ \midrule
 Models & \fn{load\_segmenter}, \fn{load\_model} & The two models, downloaded once, blla (\fn{:blla}) from Kraken's repository (5 MB) and CATMuS Medieval (\fn{:catmus\_medieval}) from Zenodo (16 MB), each checked by its SHA-256 checksum; \fn{load\_model} with a path reads any Kraken recognition model \\
 Lines & \fn{segment}, \fn{write\_alto}, \fn{write\_page\_xml} & The text lines and regions of a page image, each line with its baseline and outline, in reading order, written to an ALTO or PAGE file as Kraken writes it \\
-Page file & \fn{read\_page} & The image and text lines of an ALTO or PAGE file, each with its baseline, outline and transcription, as Kraken's \texttt{XMLPage} reads them \\
+Page file & \fn{read\_page}, \fn{read\_image} & The image and text lines of an ALTO or PAGE file, each with its baseline, outline and transcription, as Kraken's \texttt{XMLPage} reads them \\
 Line image & \fn{cut\_line}, \fn{prepare\_line} & Each line cut out along its outline, straightened along its baseline, in grey, scaled to the model's height and padded, as the network's input \\
-Text & \fn{probabilities}, \fn{decode}, \fn{recognize} & The network's probability of each label at each column, the greedy CTC decoding, and the text of every line of a page, read on Julia's threads \\
-Training & \fn{fine\_tune}, \fn{save\_model} & The model trained further on transcribed pages, as \texttt{ketos train -i} trains it, and saved as a Kraken model file \\
+Text & \fn{probabilities}, \fn{decode}, \fn{recognize}, \fn{write\_predictions} & The network's probability of each label at each column, the greedy CTC decoding, the text of every line of a page, read on Julia's threads, and a JSON file of the lines and the text read \\
+Loss & \fn{ctc\_loss}, \fn{ctc\_gradient} & The CTC loss of Kraken's training on a batch of prepared lines and their transcriptions, and its gradient with respect to every weight of the network \\
+Training & \fn{fine\_tune}, \fn{save\_model} & The model trained further on transcribed pages, as \texttt{ketos train -i} trains it, with a report of its epochs, and saved as a Kraken model file \\
 \end{valuetable}
 
 \nmsub{Use}
+HistoricalATR is installed from its repository, with \texttt{Pkg.add(url =
+"https://github.com/Trumpingtons/HistoricalATR.jl")}. Julia started with \texttt{-t auto} reads the lines and trains on
+every core. A page with an ALTO or PAGE file is read from it, \texttt{recognize(model, read\_page("folio\_12r.xml"))};
+a page image alone is segmented first:
 {\small\begin{verbatim}
 using HistoricalATR
 
@@ -160,13 +168,7 @@ back to the page, and \fn{segment} draws from them what Kraken's \texttt{blla.se
   many as the computer has cores, below), padded with zeros to the widest of the batch for the convolutions, and each
   read only up to its own length by the LSTM layers, as PyTorch's packed sequences read it.
 \item \textbf{Augmentation.} With \texttt{augment = true}, as \texttt{-{}-augment}, each training line is
-  distorted at random before each step, as Kraken 7.2's augmentation distorts it: half the lines are left as they are,
-  and the others get up to 3 of its 13 distortions, each with Kraken's probability and ranges: a warp (an affine map, a
-  perspective, a rotation or an elastic warp, sampled by NNlib's \fn{grid\_sample} as torchvision samples them), the
-  ink dilated or eroded, show-through of the verso, ruled lines, the strokes of the lines above and below, a
-  brightness, a gamma, an uneven light, a microfilm's contrast and grain, noise, a slight blur and a small rectangle
-  erased. The draws are Julia's, from \texttt{rng}, so the distortions are Kraken's in kind, not value for value. The
-  validation lines are not distorted.
+  distorted at random before each step, as Kraken 7.2 distorts it (below). The validation lines are not distorted.
 \item \textbf{Loss.} The log-softmax of the output and PyTorch's CTC loss, summed over the lines of the batch, an
   impossible alignment counted as zero, computed in single precision by PyTorch's forward and backward recursions.
 \item \textbf{Gradient.} By the backward pass of each layer of the network, written in HistoricalATR, by default, or
@@ -175,8 +177,10 @@ back to the page, and \fn{segment} draws from them what Kraken's \texttt{blla.se
   line, so a step can be repeated.
 \item \textbf{Step.} The gradient clipped to a norm of 1, then a step of the optimiser at a constant learning rate:
   by default AdamW at 0.001, with betas of 0.9 and 0.999 and no weight decay, or any rule of Optimisers.jl.
-\item \textbf{Validation and stopping.} After each epoch, the character accuracy, 1 less the character error rate,
-  and the word accuracy, 1 less the word error rate, on the validation lines, as Kraken measures them. Training stops
+\item \textbf{Validation and stopping.} After each epoch, the character accuracy, 1 less the character error rate
+  (the edit distance of the text read from each line's text, summed over the lines and divided by the number of
+  characters of the texts), and the word accuracy, the same of the words, on the validation lines, as Kraken measures
+  them; \texttt{report} gives both for every epoch. Training stops
   when the character accuracy has not improved for 10 epochs, and the model returned is that of the best epoch. A
   word accuracy is below 0 when the words to insert, delete or substitute outnumber the words of the transcriptions.
 \end{itemize}
@@ -228,6 +232,48 @@ layer, which makes those steps faster. The backbone's optimiser state starts at 
 weights that had no gradient, and at the same learning rate as the output layer's: Kraken's optimiser holds every
 weight from the start, so unfreezing adds none to it.
 
+\nmsub{Augmentation}
+With \texttt{augment = true}, each training line is distorted at random each time it is trained on, by Kraken 7.2's
+13 distortions of a manuscript line, with Kraken's probabilities ($p$) and ranges. Half the lines are left as they
+are. For each of the others, every distortion is drawn with its probability; when more than 3 are drawn, 3 of them are
+kept at random; they are applied in the order of the table, and the line is then kept between 0 and 1.
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}p{24mm}p{8mm}>{\raggedright\arraybackslash}X@{}}
+\toprule
+\textbf{Distortion} & \textbf{$p$} & \textbf{What it does} \\
+\midrule
+Warp & 0.25 & One of four, each as likely: an affine map (a shift of up to 2\% of the width and 4\% of the height, a
+  scale of 0.92 to 1.08 and a horizontal shear of up to 3 degrees); a perspective (each corner moved inwards by up to
+  15\% of half the width and half the height); a rotation of up to 2 degrees; or an elastic warp (each pixel moved by
+  a smooth random field, of strength 20 and smoothing 5 pixels) \\
+Morph & 0.20 & The ink dilated (blotted) or eroded (faded), each as likely, over 3 by 3 pixels, by half to all the
+  way \\
+Show-through & 0.20 & The verso: the line mirrored, blurred over 5 by 5 pixels, shifted by up to a sixth of the
+  height and by any amount across, and laid under the ink at 8\% to 25\% of its strength \\
+Ruling & 0.15 & One or two faint ruled lines, 1 to 2 pixels wide, at 10\% to 30\% of the ink, sloping by up to 2
+  pixels across the line \\
+Intrusion & 0.20 & The ascenders and descenders of the neighbouring lines: at the top, the bottom or both, a band of
+  8\% to 22\% of the height filled with the line itself, shifted by 65\% to 90\% of its height \\
+Greyscale & 0.25 & A colour line made grey; a grey line, the only kind HistoricalATR reads, is left as it is \\
+Colour & 0.30 & Brightness, contrast, saturation and hue of a colour line; on a grey line, the ink scaled by 0.6 to
+  1.15 \\
+Gamma & 0.25 & The line, dark on light, raised to a power of 0.6 to 1.6 \\
+Shading & 0.20 & An uneven light: the paper darkened smoothly by up to 10\% to 35\%, from a coarse random grid of two
+  rows and a column for about every 192 pixels \\
+Microfilm & 0.10 & A harsh contrast, an S-curve of steepness 6 to 14 about 0.45 to 0.7 of the light, and a film
+  grain of a standard deviation of 0.02 to 0.05 \\
+Noise & 0.20 & Gaussian noise of a standard deviation of 0.04 \\
+Blur & 0.20 & A Gaussian blur of 3 by 3 pixels, of a standard deviation of 0.1 to 1 pixel \\
+Erasing & 0.10 & A rectangle of 1\% to 8\% of the line, of an aspect ratio of 0.3 to 3.3, set to the paper \\
+\bottomrule
+\end{tabularx}
+\end{center}
+Kraken draws its numbers with PyTorch's generator and distorts with torchvision; \fn{fine\_tune} draws them
+with Julia's, from \texttt{rng}, and samples the warps by bilinear interpolation with NNlib's \fn{grid\_sample},
+whose corners fall on the centres of the corner pixels, where torchvision's fall on their edges. The distortions are
+therefore Kraken's in kind, not value for value. The numbers the augmentation draws come from the same \texttt{rng}
+as the shuffling and the dropout, so a run with augmentation does not repeat the dropout of a run without it.
+
 \nmsub{Batches and threads}
 The lines of a batch are differentiated at the same time, one on each of Julia's threads, so a batch keeps the
 processor busy only when it has a line for each core. \texttt{batch\_size = :auto}, the default, is therefore the
@@ -274,8 +320,11 @@ without that, but on CATMuS Medieval's lines it takes some ten times longer than
 \nmsub{What is not ported}
 Kraken's options that \fn{fine\_tune} does not have: gradient accumulation, which a larger batch gives too; and
 AdamW with Muon, which Optimisers.jl does not have. Nor are texts written from right to
-left, which Kraken reorders. ketos trains with PyTorch
-Lightning, on a graphics processor when there is one; \fn{fine\_tune} trains on the processor's threads.
+left, which Kraken reorders. \texttt{ketos train -i} loads the model, trains it with PyTorch Lightning, on a
+graphics processor when there is one, saves a checkpoint after each epoch and converts the best one into a model file
+(safetensors by default, Core ML with \texttt{-{}-weights-format coreml}); \fn{fine\_tune} does the same in one
+function, on the processor's threads, and returns the best model with a report of its epochs, which \fn{save\_model}
+writes as a Core ML file.
 
 \nmsection{Saving a fine-tuned model}
 \fn{save\_model} writes a recognition model into the Core ML file it was read from, field by field: the weights of
@@ -314,6 +363,13 @@ Loss and gradient & On the two drawn lines as one batch, the loss 18.6386299 aga
 Two steps of AdamW & On the two lines one after the other, with a weight decay of 0.01: the norms of the gradients before clipping 197.0978 and 350.3734 (350.3733 with Enzyme), against PyTorch's 197.0919 and 350.3677; the change of every weight within 0.00012 of the largest change of its tensor (0.00015 with Enzyme) \\
 Saving & CATMuS Medieval saved unchanged: its file, byte for byte. Saved with two labels added and every weight changed: read back by Kraken with the same codec, specification and metadata, and both drawn lines read as HistoricalATR reads them, the probabilities within 0.0000016 \\
 \end{valuetable}
+
+The package's tests compare HistoricalATR with values that Pillow 13 and Kraken 7.2 computed: polygon masks, Lanczos
+scaling, the reading of ALTO and PAGE files, the lines of a small drawn page, cut, prepared and read, the CTC loss of
+Kraken's training on those lines, its gradient and two steps of training, the gradient of a small network with group
+normalisation that Kraken built, blla's network on that page, and the lines, regions and ALTO file Kraken makes from
+drawn maps that stand in for the network's. They also save a model unchanged and changed, and read it back. With
+\texttt{HISTORICALATR\_TEST\_BACKENDS=true}, the gradients by Enzyme and Mooncake are tested against PyTorch's too.
 
 \nmsub{The character error rate of CATMuS Medieval on the test set}
 Since \fn{recognize} reads the same text as Kraken, it scores as Kraken does. Scored as the competition scores, the
