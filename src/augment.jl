@@ -1,3 +1,5 @@
+# Ported from Kraken 7.2 (kraken/lib/dataset/augment.py), Copyright Benjamin Kiessling, Apache License 2.0: see NOTICE.md.
+# Ported in part from torchvision 0.29, Copyright Soumith Chintala, BSD 3-Clause License: see NOTICE.md.
 # The augmentation of the training lines of `fine_tune(...; augment = true)`, Kraken 7.2's DefaultAugmenter (ketos
 # train --augment): the same 13 distortions of a line, with the same probabilities and ranges, after torchvision's and
 # Kraken's own code, drawn with Julia's random numbers, so that it matches Kraken in kind, not value for value. The

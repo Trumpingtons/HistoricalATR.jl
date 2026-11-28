@@ -1,3 +1,4 @@
+# Ported in part from PyTorch 2.14, Copyright Facebook, Inc. and the PyTorch contributors, BSD 3-Clause License: see NOTICE.md.
 # The loss of Kraken 7.2's training of a recognition model and its gradient: the lines of a batch run through the network
 # as Kraken runs a batch (each line padded to the widest, and cut to its own length where an LSTM packs the sequences),
 # the CTC loss on the log-softmax of the output summed over the lines, both as PyTorch computes them on the CPU, and the

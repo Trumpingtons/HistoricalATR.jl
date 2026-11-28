@@ -1,3 +1,5 @@
+# Ported in part from SciPy 1.16, Copyright SciPy Developers, BSD 3-Clause License: see NOTICE.md.
+# Ported in part from scikit-image 0.26, Copyright the scikit-image team, BSD License: see NOTICE.md.
 # The image filters of SciPy 1.16 and scikit-image 0.26 that Kraken 7.2's segmenter uses, computed as their C code
 # computes them (scipy/ndimage/src/ni_filters.c), so that a map comes out with the same values. A map is a matrix
 # (width, height), pixel (x, y) at [x + 1, y + 1]: NumPy's axis 0 (rows) is its second dimension, and axis 1 its first.

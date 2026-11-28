@@ -1,3 +1,4 @@
+# Ported from Kraken 7.2 (kraken/lib/xml), Copyright Benjamin Kiessling, Apache License 2.0: see NOTICE.md.
 # The lines of a page read from its ALTO or PAGE file, as Kraken 7.2's `XMLPage` reads them (kraken/lib/xml): the text
 # lines of the regions, in the order of the file, each with its baseline, boundary polygon and transcription.
 

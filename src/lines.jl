@@ -1,3 +1,5 @@
+# Ported from Kraken 7.2 (kraken/lib/segmentation.py), Copyright Benjamin Kiessling, Apache License 2.0: see NOTICE.md.
+# Ported in part from scikit-image 0.26, Copyright the scikit-image team, BSD License: see NOTICE.md.
 # The line images of a page, cut out along their baselines and boundary polygons as Kraken 7.2's `extract_polygons`
 # cuts them (kraken/lib/segmentation.py), then prepared for the network as its `ImageInputTransforms` prepare them.
 

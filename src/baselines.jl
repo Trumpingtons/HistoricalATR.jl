@@ -1,3 +1,6 @@
+# Ported from Kraken 7.2 (kraken/lib/segmentation.py), Copyright Benjamin Kiessling, Apache License 2.0: see NOTICE.md.
+# Ported in part from SciPy 1.16, Copyright SciPy Developers, BSD 3-Clause License: see NOTICE.md.
+# Ported in part from scikit-image 0.26, Copyright the scikit-image team, BSD License: see NOTICE.md.
 # The baselines of a page from the segmenter's maps, as Kraken 7.2 finds them (vectorize_lines in
 # kraken/lib/segmentation.py): the baseline map put through the ridge filter and thresholded, thinned to a skeleton, the
 # skeleton's end points joined by minimum-cost paths along it, each path simplified, extended to the end of its blob and

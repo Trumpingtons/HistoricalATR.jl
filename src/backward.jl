@@ -1,3 +1,4 @@
+# Ported in part from PyTorch 2.14, Copyright Facebook, Inc. and the PyTorch contributors, BSD 3-Clause License: see NOTICE.md.
 # The backward pass of a recognition network in training, written by hand for every layer, with no automatic
 # differentiation (`backend = NoAutoDiff()`): each layer's forward pass keeps what its backward pass needs, and the
 # backward pass, from the gradient of the loss with respect to the logits, adds the gradients of the layer's weights to

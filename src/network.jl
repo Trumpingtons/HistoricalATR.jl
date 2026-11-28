@@ -1,3 +1,5 @@
+# Ported from Kraken 7.2 (kraken/lib/vgsl/layers.py), Copyright Benjamin Kiessling, Apache License 2.0: see NOTICE.md.
+# Ported in part from PyTorch 2.14, Copyright Facebook, Inc. and the PyTorch contributors, BSD 3-Clause License: see NOTICE.md.
 # The layers of a Kraken recognition network, computed as Kraken computes them with PyTorch. Arrays are in NNlib's
 # order (width, height, channels, batch), which is PyTorch's (batch, channels, height, width) read backwards, so a
 # PyTorch reshape or permute of Kraken's code is done here on the reversed dimensions.

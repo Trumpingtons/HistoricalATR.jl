@@ -1,3 +1,4 @@
+# Ported in part from Pillow 13, Copyright Secret Labs AB, Fredrik Lundh, Jeffrey 'Alex' Clark and contributors, MIT-CMU License: see NOTICE.md.
 # The operations of Pillow 13 that Kraken 7.2 uses to prepare a line image, computed as Pillow's C code computes them
 # (libImaging/Draw.c, Geometry.c, Resample.c, Convert.c, GetBBox.c), so that a line comes out with the same pixels.
 # An image is an array of bytes (bands, width, height), pixel (x, y), counted from 0 as Pillow counts, at

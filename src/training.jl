@@ -1,3 +1,5 @@
+# Ported from Kraken 7.2 (kraken/train/vgsl.py, kraken/lib/codec.py, kraken/lib/dataset/recognition.py), Copyright Benjamin Kiessling, Apache License 2.0: see NOTICE.md.
+# Ported in part from PyTorch 2.14, Copyright Facebook, Inc. and the PyTorch contributors, BSD 3-Clause License: see NOTICE.md.
 # Fine-tuning a Kraken recognition model as Kraken 7.2's `ketos train` trains a model it loads (`-i`), with its
 # defaults: the lines of ALTO or PAGE files and their transcriptions, the texts normalised as Kraken's training data
 # normalises them, batches of shuffled lines, the CTC loss with dropout, the gradient clipped to a norm of 1, a step of
@@ -16,30 +18,26 @@ struct TrainingLine
 	text::String
 end
 
-"""Whether `c` is a character of a right-to-left script (the blocks of Hebrew, Arabic, Syriac, Thaana, N'Ko and others)."""
-function right_to_left(c::Char)
-	u = UInt32(c)
-	0x0590 <= u <= 0x08FF || 0xFB1D <= u <= 0xFDFF || 0xFE70 <= u <= 0xFEFF || 0x10800 <= u <= 0x10FFF || 0x1E800 <= u <= 0x1EFFF
-end
-
 """
 The text of a line as Kraken's training data has it: in the Unicode normalization `form` (`:NFD`, `:NFC`, `:NFKD`,
-`:NFKC`, or `nothing` for none), every whitespace character a space, and stripped. Kraken also puts right-to-left text in
-display order; such text is an error here.
+`:NFKC`, or `nothing` for none), every whitespace character a space, stripped, and, with `reorder`, put in display
+order, the order of the columns the network reads, by Kraken's Unicode Bidirectional Algorithm, with the base direction
+`base_direction` (`:L`, `:R`, or `nothing` for that of the first strong character), as ketos's `--reorder` and
+`--base-dir` put it. A text of a left-to-right script alone is the same in both orders.
 """
-function training_text(text::AbstractString, form)
+function training_text(text::AbstractString, form; reorder::Bool = true, base_direction::Union{Nothing, Symbol} = nothing)
 	form === nothing || (text = Base.Unicode.normalize(text, form))
 	text = String(strip(map(c -> isspace(c) ? ' ' : c, text)))
-	any(right_to_left, text) &&
-		throw(ArgumentError("HistoricalATR does not put right-to-left text in display order as Kraken does: $(repr(text))"))
-	text
+	reorder ? Bidi.display_order(text, base_direction) : text
 end
 
 """
 The lines of the ALTO or PAGE files `paths` that Kraken trains on, cut and scaled for `model`, and the number of lines
-left out: those without text (after normalisation) or without a boundary, and those that cannot be cut.
+left out: those without text (after normalisation) or without a boundary, and those that cannot be cut. The texts are
+put in display order with `reorder` (see `training_text`).
 """
-function training_lines(model::Recognizer, paths::AbstractVector{<:AbstractString}, form)
+function training_lines(model::Recognizer, paths::AbstractVector{<:AbstractString}, form; reorder::Bool = true,
+		base_direction::Union{Nothing, Symbol} = nothing)
 	pages = Vector{Vector{TrainingLine}}(undef, length(paths))
 	skipped = zeros(Int, length(paths))
 	Threads.@threads :dynamic for k in eachindex(paths)
@@ -47,7 +45,7 @@ function training_lines(model::Recognizer, paths::AbstractVector{<:AbstractStrin
 		image = read_image(page.image)
 		lines = TrainingLine[]
 		for line in page.lines
-			text = training_text(line.text, form)
+			text = training_text(line.text, form; reorder, base_direction)
 			if isempty(text) || line.boundary === nothing
 				skipped[k] += 1
 				continue
@@ -306,6 +304,11 @@ Keywords, Kraken's defaults first, but for the size of a batch:
   `min_epochs = 0`; a number of epochs trains for that many.
 - `normalization`: the Unicode normalization of the texts (`:NFD`, `:NFC`, `:NFKD`, `:NFKC` or `nothing`); by default the
   model's own, from its training, as CATMuS Medieval's NFD.
+- `reorder = true`: the texts put in display order, the order of the columns the network reads, by Kraken's Unicode
+  Bidirectional Algorithm (ketos's `--reorder`), as a model of Hebrew, Syriac or Arabic is trained; a text of a
+  left-to-right script alone is the same in both orders. `base_direction` is the direction of a line where its
+  characters do not settle it (ketos's `--base-dir`): `:L`, `:R`, or `nothing`, ketos's `auto`, that of its first
+  strong character. The validation compares the text read with the texts in display order, as Kraken's does.
 - `resize = :fail`: a character of the texts the model has no label for is an error; `:union` adds a label for each
   (ketos's `--resize union`); `:new` keeps only the labels of the characters of the training texts, removing the
   model's others and their rows of the output layer, and adds a label for each character it has none for, in the order
@@ -331,13 +334,15 @@ function fine_tune(model::Recognizer, pages::AbstractVector{<:AbstractString}; v
 		learning_rate::Union{Nothing, Real} = nothing, warmup::Int = 0, schedule = :constant, cosine_epochs::Int = 10,
 		cosine_minimum::Real = 1e-6, gamma::Real = 0.1, step_size::Int = 10, plateau_factor::Real = 0.1,
 		plateau_patience::Int = 5, freeze_backbone::Int = 0, epochs::Union{Nothing, Int} = nothing, lag::Int = 10, min_epochs::Int = 0, partition::Real = 0.9,
-		normalization = default_normalization(model), resize::Symbol = :fail, augment::Bool = false,
+		normalization = default_normalization(model), reorder::Bool = true,
+		base_direction::Union{Nothing, Symbol} = nothing, resize::Symbol = :fail, augment::Bool = false,
 		rng = Random.default_rng(), verbose::Bool = true,
 		backend::ADTypes.AbstractADType = ADTypes.NoAutoDiff())
 	batch_size === :auto && (batch_size = Sys.CPU_THREADS)
 	batch_size isa Int && batch_size >= 1 ||
 		throw(ArgumentError("batch_size is a number of lines (1 or more) or :auto, not $(repr(batch_size))."))
 	resize in (:fail, :union, :new) || throw(ArgumentError("resize is :fail, :union or :new, not $(repr(resize))."))
+	base_direction in (nothing, :L, :R) || throw(ArgumentError("base_direction is :L, :R or nothing, not $(repr(base_direction))."))
 	# a schedule of the caller's: a function of the step, numbered from 1, giving its learning rate
 	scheduled = !(schedule isa Symbol)
 	if scheduled ? !applicable(schedule, 1) : !(schedule in (:constant, :cosine, :exponential, :step, :reduce_on_plateau, :one_cycle))
@@ -356,13 +361,13 @@ function fine_tune(model::Recognizer, pages::AbstractVector{<:AbstractString}; v
 	model.height > 0 || throw(ArgumentError("HistoricalATR trains models whose lines are scaled to a height."))
 	check_backend(model.layers, backend)
 	form = normalization === nothing ? nothing : Symbol(normalization)
-	train, skipped = training_lines(model, pages, form)
+	train, skipped = training_lines(model, pages, form; reorder, base_direction)
 	if isempty(validation)
 		order = Random.randperm(rng, length(train))
 		kept = trunc(Int, length(train) * partition)
 		train, valid = train[order[1:kept]], train[order[kept + 1:end]]
 	else
-		valid, left = training_lines(model, validation, form)
+		valid, left = training_lines(model, validation, form; reorder, base_direction)
 		skipped += left
 	end
 	isempty(train) && throw(ArgumentError("No lines to train on."))

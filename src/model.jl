@@ -1,3 +1,4 @@
+# Ported from Kraken 7.2 (kraken/lib/vgsl/layers.py, kraken/lib/ctc_decoder.py), Copyright Benjamin Kiessling, Apache License 2.0: see NOTICE.md.
 # A Kraken recognition model, read from the Core ML file (.mlmodel) in which Kraken saves it: the layers in the order of
 # the file, with their weights laid out as Kraken's layers.py loads them, the codec and Kraken's metadata.
 

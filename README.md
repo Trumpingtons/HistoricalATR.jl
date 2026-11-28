@@ -44,4 +44,6 @@ checked against Kraken 7.2 and PyTorch.
 
 ## Licence
 
-MIT. blla (Apache 2.0) and CATMuS Medieval (CC BY 4.0) are downloaded, not bundled, and keep their own licences.
+MIT, except the files ported from Kraken 7.2 (Apache 2.0), the code following Pillow, SciPy, scikit-image, PyTorch and
+torchvision (MIT-CMU and BSD), and `src/bidi_data.jl`, Unicode data under the Unicode
+License: see [NOTICE.md](NOTICE.md). blla (Apache 2.0) and CATMuS Medieval (CC BY 4.0) are downloaded, not bundled.

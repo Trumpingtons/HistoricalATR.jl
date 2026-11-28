@@ -1,3 +1,6 @@
+# Ported from Kraken 7.2 (kraken/lib/segmentation.py), Copyright Benjamin Kiessling, Apache License 2.0: see NOTICE.md.
+# Ported in part from SciPy 1.16, Copyright SciPy Developers, BSD 3-Clause License: see NOTICE.md.
+# Ported in part from scikit-image 0.26, Copyright the scikit-image team, BSD License: see NOTICE.md.
 # The outline of each line, as Kraken 7.2 computes it (calculate_polygonal_environment in kraken/lib/segmentation.py):
 # the region above and below the baseline that the line may take, bounded by the page and by the other lines and
 # regions, then on each side the seam of least image features through that region, cut as a seam carver cuts an image.

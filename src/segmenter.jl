@@ -1,3 +1,4 @@
+# Ported from Kraken 7.2 (kraken/lib/vgsl/spred.py), Copyright Benjamin Kiessling, Apache License 2.0: see NOTICE.md.
 # A Kraken segmentation model, such as blla, Kraken's default, and its network computed as Kraken 7.2 computes it
 # (kraken/lib/vgsl/spred.py): the page scaled to the model's height, the network's output upsampled to that size and
 # turned into probabilities, one map for each kind of object the model finds.

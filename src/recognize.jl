@@ -1,3 +1,4 @@
+# Ported from Kraken 7.2 (kraken/rpred.py), Copyright Benjamin Kiessling, Apache License 2.0: see NOTICE.md.
 # Reading the lines of a page: the page image as bytes, and the text of each line as Kraken 7.2's `rpred` reads it.
 
 """
@@ -59,27 +60,51 @@ function read_line(model::Recognizer, image::Array{UInt8, 3}, line::TextLine)
 end
 
 """
-	recognize(model, image, lines) -> Vector{Prediction}
-	recognize(model, page::Page) -> Vector{Prediction}
-	recognize(model, path) -> Vector{Prediction}
+The characters of a line read in display order, as the network reads them, put in logical order, the order of
+reading, as Kraken's `rpred` puts them: Kraken's Unicode Bidirectional Algorithm applied to the text read, each
+character keeping its columns and confidence, with the base direction `base_direction` (`:L`, `:R`, or `nothing` for
+that of the first strong character). The characters are returned as they are when the order does not change them, as
+on a line of a left-to-right script alone.
+"""
+function logical_order(characters::Vector{Character}, base_direction::Union{Nothing, Symbol} = nothing)
+	# each code point of the text read, with the character it belongs to
+	owners = [k for (k, c) in enumerate(characters) for _ in c.text]
+	text = transcription(characters)
+	display, order = Bidi.display_map(text, base_direction)
+	display == text && order == eachindex(owners) && return characters
+	[Character(string(c), characters[owners[i]].first, characters[owners[i]].last, characters[owners[i]].confidence)
+		for (c, i) in zip(display, order)]
+end
+
+"""
+	recognize(model, image, lines; reorder = true, base_direction = nothing) -> Vector{Prediction}
+	recognize(model, page::Page; ...) -> Vector{Prediction}
+	recognize(model, path; ...) -> Vector{Prediction}
 
 The text of each of `lines` (text lines with their baselines and boundaries) of `image` (bands, width, height), read by
-`model` as Kraken reads it: each line cut out along its baseline and boundary, prepared for the network, and decoded
-greedily. A line Kraken cannot read gives an empty prediction. With a `page` or the `path` of its ALTO or PAGE file, the
-lines of that page, on its image. The lines are read on Julia's threads.
+`model` as Kraken reads it: each line cut out along its baseline and boundary, prepared for the network, decoded
+greedily and, with `reorder`, put in logical order, the order of reading, by Kraken's Unicode Bidirectional Algorithm,
+as `kraken ocr` does by default (`--reorder`), which a line of Hebrew, Syriac or Arabic needs, the network reading it
+from left to right; a line of a left-to-right script alone is the same in both orders. `base_direction` is the
+direction of a line where its characters do not settle it (`--base-dir`): `:L`, `:R`, or `nothing`, Kraken's `auto`,
+that of its first strong character. A line Kraken cannot read gives an empty prediction. With a `page` or the `path`
+of its ALTO or PAGE file, the lines of that page, on its image. The lines are read on Julia's threads.
 """
-function recognize(model::Recognizer, image::Array{UInt8, 3}, lines::AbstractVector{TextLine})
+function recognize(model::Recognizer, image::Array{UInt8, 3}, lines::AbstractVector{TextLine}; reorder::Bool = true,
+		base_direction::Union{Nothing, Symbol} = nothing)
+	base_direction in (nothing, :L, :R) || throw(ArgumentError("base_direction is :L, :R or nothing, not $(repr(base_direction))."))
 	predictions = Vector{Prediction}(undef, length(lines))
 	Threads.@threads :dynamic for i in eachindex(lines)
 		characters = read_line(model, image, lines[i])
+		reorder && (characters = logical_order(characters, base_direction))
 		predictions[i] = Prediction(lines[i].id, transcription(characters), characters)
 	end
 	predictions
 end
 
-recognize(model::Recognizer, page::Page) = recognize(model, read_image(page.image), page.lines)
+recognize(model::Recognizer, page::Page; kwargs...) = recognize(model, read_image(page.image), page.lines; kwargs...)
 
-recognize(model::Recognizer, path::AbstractString) = recognize(model, read_page(path))
+recognize(model::Recognizer, path::AbstractString; kwargs...) = recognize(model, read_page(path); kwargs...)
 
 """
 	write_predictions(path, page, predictions)

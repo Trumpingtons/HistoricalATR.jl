@@ -150,6 +150,23 @@ back to the page, and \fn{segment} draws from them what Kraken's \texttt{blla.se
   blanks left out, each character with its columns and confidence.
 \end{itemize}
 
+\nmsub{Right-to-left text: Hebrew, Syriac and Arabic}
+The network reads a line image from left to right, so it gives the characters of a line in display order, the
+leftmost first, where Unicode keeps a text in logical order, the order of reading. Kraken 7.2 goes from one to the other
+with its own implementation of the Unicode Bidirectional Algorithm (UAX \#9, after Unicode 17.0.0, without rules P1 and
+L3): \texttt{ketos train} puts each transcription in display order before encoding it, and \texttt{kraken ocr} puts
+the text read back in logical order, each character with its columns and confidence (both \texttt{-{}-reorder}, on by
+default, with the base direction of \texttt{-{}-base-dir}, \texttt{L}, \texttt{R} or \texttt{auto}). HistoricalATR
+does both, with a port of Kraken's implementation, rule by rule, and of its tables of Unicode 17.0.0 (the module
+\texttt{HistoricalATR.Bidi}): \fn{recognize} puts each line read in logical order, each character keeping its columns
+and confidence, and \fn{fine\_tune} puts each transcription in display order before encoding it, both with
+\texttt{reorder = true}, the default, and \texttt{base\_direction}, \texttt{:L}, \texttt{:R} or \texttt{nothing},
+ketos's \texttt{auto}, the direction of the first strong character. As in Kraken, validation compares the text the
+network reads with the transcriptions in display order. A line of a left-to-right script alone is the same in both
+orders, except that the algorithm leaves out the characters of class BN, such as a soft hyphen or a zero-width joiner,
+as Kraken's does. The port was not checked against Kraken's on right-to-left lines. \fn{segment} takes Kraken's \texttt{text\_direction = "horizontal-rl"}, which orders the lines and regions of
+a page written from right to left from its right.
+
 \nmsection{Fine-tuning}
 \fn{fine\_tune} trains a recognition model further on the lines of transcribed ALTO or PAGE files, as Kraken 7.2's
 \texttt{ketos train -i} trains the model it loads, with ketos's defaults but for the size of a batch.
@@ -319,8 +336,8 @@ without that, but on CATMuS Medieval's lines it takes some ten times longer than
 
 \nmsub{What is not ported}
 Kraken's options that \fn{fine\_tune} does not have: gradient accumulation, which a larger batch gives too; and
-AdamW with Muon, which Optimisers.jl does not have. Nor are texts written from right to
-left, which Kraken reorders. \texttt{ketos train -i} loads the model, trains it with PyTorch Lightning, on a
+AdamW with Muon, which Optimisers.jl does not have. Texts written from right to left are reordered as Kraken reorders
+them (above). \texttt{ketos train -i} loads the model, trains it with PyTorch Lightning, on a
 graphics processor when there is one, saves a checkpoint after each epoch and converts the best one into a model file
 (safetensors by default, Core ML with \texttt{-{}-weights-format coreml}); \fn{fine\_tune} does the same in one
 function, on the processor's threads, and returns the best model with a report of its epochs, which \fn{save\_model}

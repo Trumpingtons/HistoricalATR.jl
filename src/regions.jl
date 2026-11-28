@@ -1,3 +1,4 @@
+# Ported from Kraken 7.2 (kraken/lib/segmentation.py, kraken/lib/vgsl/spred.py, kraken/serialization.py), Copyright Benjamin Kiessling, Apache License 2.0: see NOTICE.md.
 # The regions of a page, the reading order of its lines and the whole of Kraken 7.2's segmenter (vectorize_regions and
 # polygonal_reading_order in kraken/lib/segmentation.py, vec_regions, vec_lines and _segmentation_pred in
 # kraken/lib/vgsl/spred.py), computed as Kraken computes them.
