@@ -201,12 +201,20 @@ The network's input (height, width) for the cut line image `line` (bands, width,
 `ImageInputTransforms` make it: grey, scaled to `height` pixels high by Pillow's Lanczos filter, padded with `pad`
 white columns on each side, scaled to 0 to 1 and inverted, so that ink is high.
 """
-function prepare_line(line::Array{UInt8, 3}, height::Int; pad::Int = 16)
+prepare_line(line::Array{UInt8, 3}, height::Int; pad::Int = 16) = line_input(scaled_line(line, height; pad))
+
+"""The cut line image (bands, width, height) in grey, scaled to `height` and padded with `pad` white columns."""
+function scaled_line(line::Array{UInt8, 3}, height::Int; pad::Int = 16)
 	g = grey(line)
 	w, h = size(g)
 	g = resize(g, trunc(Int, w * height / h), height)
 	padded = fill(0xff, size(g, 1) + 2pad, height)
 	padded[pad + 1:pad + size(g, 1), :] = g
+	padded
+end
+
+"""The network's input (height, width) for a scaled and padded grey line (width, height): 0 to 1, inverted."""
+function line_input(padded::AbstractMatrix{UInt8})
 	x = permutedims(Float32.(padded) .* Float32(1 / 255))
 	maximum(x) .- x
 end

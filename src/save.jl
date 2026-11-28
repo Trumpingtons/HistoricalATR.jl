@@ -1,0 +1,184 @@
+# Saving a Kraken recognition model to a Core ML file (.mlmodel), which Kraken and MedievalATR read: the file the model
+# was read from, field by field, with the weights of its network, the number of its output labels, its codec, its VGSL
+# specification and Kraken's metadata as they now are. A model saved as it was read gives that file again, byte for byte.
+
+"""The varint `x` written to `io`."""
+function write_varint(io::IO, x::UInt64)
+	while x >= 0x80
+		write(io, UInt8(x & 0x7f) | 0x80)
+		x >>= 7
+	end
+	write(io, UInt8(x))
+end
+
+"""The field `f`, as it was read, written to `io`."""
+function write_field(io::IO, f::Field)
+	write_varint(io, UInt64(f.number) << 3 | UInt64(f.wire))
+	if f.wire == 0
+		write_varint(io, f.value)
+	elseif f.wire == 1
+		write(io, htol(f.value))
+	elseif f.wire == 2
+		write_varint(io, UInt64(length(f.bytes)))
+		write(io, f.bytes)
+	else
+		write(io, htol(UInt32(f.value)))
+	end
+end
+
+"""The field `number` holding `bytes` (wire type 2), written to `io`."""
+function write_field(io::IO, number::Int, bytes::AbstractVector{UInt8})
+	write_varint(io, UInt64(number) << 3 | 2)
+	write_varint(io, UInt64(length(bytes)))
+	write(io, bytes)
+end
+
+"""The field `number` holding the varint `value`, written to `io`."""
+function write_field(io::IO, number::Int, value::Integer)
+	write_varint(io, UInt64(number) << 3)
+	write_varint(io, reinterpret(UInt64, Int64(value)))
+end
+
+"""
+The bytes of `message` with its fields in their order, each as `edit` returns it for the field: `nothing` for the field as
+it was, bytes for a field of wire type 2, an integer for a varint.
+"""
+function rewrite(edit, message::Bytes)
+	io = IOBuffer()
+	for f in fields(message)
+		replacement = edit(f)
+		replacement === nothing ? write_field(io, f) : write_field(io, f.number, replacement)
+	end
+	take!(io)
+end
+
+rewrite(edit, bytes::Vector{UInt8}) = rewrite(edit, view(bytes, 1:length(bytes)))
+
+"""
+A WeightParams message with its floats (field 1, packed) replaced by `values`, as many as it held unless `resized` (the
+output layer, to which labels may have been added).
+"""
+function weight_params(f::Field, values::AbstractArray{Float32}; resized::Bool = false)
+	rewrite(f.bytes) do g
+		g.number == 1 || return nothing
+		g.wire == 2 && (resized || length(g.bytes) == 4length(values)) ||
+			error("A weight of the model is stored in a form MedievalATR does not write ($(length(g.bytes)) bytes for $(length(values)) numbers).")
+		collect(reinterpret(UInt8, htol.(vec(values))))
+	end
+end
+
+"""Row by row, as PyTorch stores a weight (rows, columns) and Core ML keeps it."""
+row_major(m::AbstractMatrix{Float32}) = vec(permutedims(m))
+
+"""The parameters of a Core ML layer of `kind` with the weights of `layer`."""
+function layer_params(kind::Symbol, params::Bytes, layer)
+	if kind === :convolution
+		return rewrite(params) do g
+			g.number == 90 ? weight_params(g, layer.weight) : g.number == 91 ? weight_params(g, layer.bias) : nothing
+		end
+	elseif kind === :inner_product
+		return rewrite(params) do g
+			g.number == 2 ? size(layer.weight, 1) : g.number == 20 ? weight_params(g, row_major(layer.weight); resized = true) :
+				g.number == 21 ? weight_params(g, layer.bias; resized = true) : nothing
+		end
+	elseif kind === :bidirectional_lstm
+		directions = (layer.forward, layer.backward)
+		k = 0
+		return rewrite(params) do g
+			g.number == 20 || return nothing
+			k += 1
+			d = directions[k]
+			n = size(d.recurrent, 2)
+			gate(i) = (i - 1) * n + 1:i * n
+			rewrite(g.bytes) do h
+				h.number in 1:4 && return weight_params(h, row_major(d.input[gate(h.number), :]))
+				h.number in 20:23 && return weight_params(h, row_major(d.recurrent[gate(h.number - 19), :]))
+				h.number in 40:43 && return weight_params(h, d.bias[gate(h.number - 39)])
+				nothing
+			end
+		end
+	end
+	nothing
+end
+
+"""The layers of a Core ML network with the weights of `layers`, which are in the order `read_layers` reads them."""
+function network_bytes(network::Bytes, layers::Vector{Any})
+	k = 0
+	rewrite(network) do f
+		f.number == LAYERS || return nothing
+		kind, params = layerkind(f.bytes)
+		# an activation, a permutation and a softmax are no layer of their own in `layers`
+		kind in (:activation, :permute, :softmax) && return nothing
+		k += 1
+		layer = layers[k]
+		replaced = layer_params(kind, params, layer)
+		replaced === nothing && return nothing
+		number = first(n for (n, kinds) in KINDS if kinds === kind)
+		rewrite(h -> h.number == number ? replaced : nothing, f.bytes)
+	end
+end
+
+"""
+The JSON text of Kraken's metadata entry `key` in the file, kept as it was when its value has not changed, so that a
+model saved as it was read gives the same file.
+"""
+function metadata_text(old::AbstractString, new)
+	JSON.parse(old) == new ? old : JSON.json(new)
+end
+
+"""
+	save_model(path, model)
+
+Writes `model` to `path` as a Core ML file (.mlmodel), as Kraken saves a recognition model: the file it was read from,
+with the weights of its network, its output labels, its codec (`codec`), its VGSL specification (`vgsl`) and Kraken's
+metadata (`kraken_meta`) as they now are. Kraken and [`load_model`](@ref) read it. A model saved as it was read gives that
+file again, byte for byte.
+"""
+function save_model(path::AbstractString, model::Recognizer)
+	root = view(model.file, 1:length(model.file))
+	labels = length(model.codec)
+	codec = codec_map(model)
+	# Kraken's metadata, with the codec and VGSL specification it keeps there as the model now has them
+	metadata = copy(model.metadata)
+	haskey(metadata, "codec") && (metadata["codec"] = codec)
+	haskey(metadata, "vgsl") && (metadata["vgsl"] = model.vgsl)
+	bytes = rewrite(root) do f
+		if f.number == NEURAL_NETWORK
+			return network_bytes(f.bytes, model.layers)
+		elseif f.number == DESCRIPTION
+			return rewrite(f.bytes) do g
+				if g.number == 10
+					# the output's shape (batch, labels, height, width)
+					return rewrite(g.bytes) do h
+						h.number == 3 || return nothing
+						rewrite(h.bytes) do t
+							t.number == 5 || return nothing
+							rewrite(t.bytes) do a
+								a.number == 1 || return nothing
+								a.wire == 2 || error("The output shape of the model is stored in a form MedievalATR does not write.")
+								shape = integers(t.bytes, 1)
+								length(shape) == 4 || error("The output of the model has the shape $(shape), not (batch, labels, height, width).")
+								shape[2] = labels
+								io = IOBuffer()
+								foreach(x -> write_varint(io, reinterpret(UInt64, Int64(x))), shape)
+								take!(io)
+							end
+						end
+					end
+				end
+				g.number == METADATA || return nothing
+				rewrite(g.bytes) do entry
+					entry.number == USER_DEFINED || return nothing
+					key, value = text(entry.bytes, 1), text(entry.bytes, 2)
+					new = key == "codec" ? metadata_text(value, codec) : key == "vgsl" ? model.vgsl :
+						key == "kraken_meta" ? metadata_text(value, metadata) : value
+					new == value && return nothing
+					rewrite(e -> e.number == 2 ? Vector{UInt8}(codeunits(new)) : nothing, entry.bytes)
+				end
+			end
+		end
+		nothing
+	end
+	write(path, bytes)
+	path
+end

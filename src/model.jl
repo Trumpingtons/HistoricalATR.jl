@@ -5,8 +5,9 @@
 	Recognizer
 
 A Kraken recognition model: its layers, the text of each output label (`codec[label + 1]`, "" for the blank, label 0),
-the height its line images are scaled to (0 for none), its number of channels, its VGSL specification and Kraken's
-metadata (`seg_type`, `one_channel_mode`, `hyper_params`...).
+the height its line images are scaled to (0 for none), its number of channels, its VGSL specification, Kraken's
+metadata (`seg_type`, `one_channel_mode`, `hyper_params`...) and the bytes of the Core ML file it was read from, which
+`save_model` writes again with the model as it now is.
 """
 struct Recognizer
 	layers::Vector{Any}
@@ -15,6 +16,7 @@ struct Recognizer
 	channels::Int
 	vgsl::String
 	metadata::Dict{String, Any}
+	file::Vector{UInt8}
 end
 
 function Base.show(io::IO, model::Recognizer)
@@ -68,8 +70,8 @@ end
 """
 The layers of the Core ML network `network`, in the order of the file, with their weights laid out as Kraken's
 layers.py loads them: convolutions (with their stride and activation), max-pooling, reshape, group normalisation,
-bidirectional LSTMs along the width or, after a permutation of the height and width, along the height, and the output
-layer. Another kind of layer is an error; `source` names the file in the error.
+bidirectional LSTMs along the width or, after a permutation of the height and width, along the height, dropout and the
+output layer. Another kind of layer is an error; `source` names the file in the error.
 """
 function read_layers(network::Bytes, source::AbstractString)
 	layers = Any[]
@@ -115,7 +117,9 @@ function read_layers(network::Bytes, source::AbstractString)
 			elseif class == "groupnorm"
 				scale, shift = (floats(w, 1) for w in messages(params, 20))
 				push!(layers, GroupNorm(parameters["num_groups"], scale, shift, channels_last))
-			elseif class != "dropout"
+			elseif class == "dropout"
+				push!(layers, Dropout(parameters["p"], parameters["dim"]))
+			else
 				error("Layer $(name) of $(source) is a custom layer $(class), which MedievalATR does not compute.")
 			end
 		elseif kind === :bidirectional_lstm
@@ -137,7 +141,8 @@ function read_layers(network::Bytes, source::AbstractString)
 end
 
 """
-The VGSL specification, Kraken's metadata and the Core ML network of the Kraken model saved at `path`.
+The VGSL specification, Kraken's metadata, the Core ML network and the bytes of the file of the Kraken model saved at
+`path`.
 """
 function read_kraken_file(path::AbstractString)
 	bytes = read(path)
@@ -148,7 +153,7 @@ function read_kraken_file(path::AbstractString)
 	network = message(root, NEURAL_NETWORK)
 	network === nothing && error("$(path) holds no neural network.")
 	metadata = haskey(user, "kraken_meta") ? JSON.parse(user["kraken_meta"]) : Dict{String, Any}()
-	user, metadata, network
+	user, metadata, network, bytes
 end
 
 """The height, width and channels of the input of the VGSL specification `vgsl` of the model at `path`."""
@@ -166,7 +171,7 @@ specification, codec and metadata). Convolutions, max-pooling, reshape, bidirect
 output layer are read; another kind of layer is an error.
 """
 function load_model(path::AbstractString)
-	user, metadata, network = read_kraken_file(path)
+	user, metadata, network, bytes = read_kraken_file(path)
 	get(metadata, "model_type", "recognition") == "segmentation" &&
 		error("$(path) is a segmentation model: load it with load_segmenter.")
 	layers = read_layers(network, path)
@@ -178,7 +183,7 @@ function load_model(path::AbstractString)
 		labels[label[1] + 1] = code
 	end
 	height, _, channels = input_shape(user["vgsl"], path)
-	Recognizer(layers, labels, height, channels, user["vgsl"], metadata)
+	Recognizer(layers, labels, height, channels, user["vgsl"], metadata, bytes)
 end
 
 """

@@ -248,25 +248,36 @@ function torchpermute(x, perm)
 	permutedims(x, [n - perm[n - j + 1] for j in 1:n])
 end
 
-function (layer::Reshape)(x::Array{Float32, 4})
-	shape = torchsize(x)
-	src = layer.source
-	y = torchreshape(x, (shape[1:src]..., layer.part_a, layer.part_b, shape[src + 2:end]...))
-	dest = layer.low
+(layer::Reshape)(x::Array{Float32, 4}) = reshape_layer(layer, x)
+
+"""The values of `x` (4 dimensions, of any type) as `layer` reshapes them."""
+function reshape_layer(layer::Reshape, x::Array{<:Any, 4})
+	# the split into five dimensions and the merge back into four are tuples of fixed length, so that the type of the
+	# output is known before the layer runs, which Enzyme needs to differentiate the layers after it statically
+	split = reshape_split(torchsize(x), layer.source, layer.part_a, layer.part_b)
+	y = torchreshape(x, split)
+	src, dest = layer.source, layer.low
 	if layer.high != src
 		dest = layer.high
 	else
 		src += 1
 	end
-	perm = collect(0:ndims(y) - 1)
+	perm = collect(0:4)
 	step = dest > src ? 1 : -1
 	for k in src:step:dest - step
 		perm[k + 1], perm[k + step + 1] = perm[k + step + 1], perm[k + 1]
 	end
-	y = torchpermute(y, perm)
-	shape = torchsize(y)
-	torchreshape(y, (shape[1:dest]..., shape[dest + 1] * shape[dest + 2], shape[dest + 3:end]...))
+	permuted = torchpermute(y, perm)
+	torchreshape(permuted, reshape_merge(torchsize(permuted), dest))
 end
+
+"""The shape (PyTorch's order) of `shape`, 4 dimensions, with dimension `k` (from 0) split into `a` and `b`."""
+reshape_split(shape::NTuple{4, Int}, k::Int, a::Int, b::Int) =
+	ntuple(i -> i <= k ? shape[i] : i == k + 1 ? a : i == k + 2 ? b : shape[i - 1], Val(5))
+
+"""The shape (PyTorch's order) of `shape`, 5 dimensions, with dimensions `k` and `k + 1` (from 0) merged."""
+reshape_merge(shape::NTuple{5, Int}, k::Int) =
+	ntuple(i -> i <= k ? shape[i] : i == k + 1 ? shape[k + 1] * shape[k + 2] : shape[i + 1], Val(4))
 
 """
 	LSTMDirection
@@ -353,6 +364,20 @@ function horizontal_lstm(layer::BidirectionalLSTM, x::Array{Float32, 4})
 	end
 	y
 end
+
+"""
+	Dropout
+
+Kraken's dropout layer (VGSL `Do`): in training, each value (`dim` 1) or each channel of each image (`dim` 2, as
+PyTorch's `Dropout2d`) is set to 0 with probability `p`, and the others are scaled by 1 / (1 - p); outside training it
+passes its input on.
+"""
+struct Dropout
+	p::Float64
+	dim::Int
+end
+
+(layer::Dropout)(x::Array{Float32, 4}) = x
 
 """
 	Linear

@@ -34,7 +34,7 @@ The Kraken segmentation model saved at `path` (a Core ML .mlmodel file, as Krake
 Kraken's default. Its layers are read as `load_model` reads them, and its class mapping from Kraken's metadata.
 """
 function load_segmenter(path::AbstractString)
-	user, metadata, network = read_kraken_file(path)
+	user, metadata, network, _ = read_kraken_file(path)
 	get(metadata, "model_type", nothing) == "segmentation" || error("$(path) is not a segmentation model.")
 	height, width, channels = input_shape(user["vgsl"], path)
 	height > 1 && width == 0 || error("$(path) does not scale its pages to a fixed height, which MedievalATR requires.")

@@ -1,0 +1,307 @@
+% Pollis Domain Packages: MedievalATR.jl
+% Compile from this folder with: julia -e 'using PollisTeX; display(compile("MedievalATR.tex"))'
+% The values of How it was checked come from the comparisons with Kraken and PyTorch run on the days the text names.
+\input{vignette_style}
+
+% A package Pollis needs for a page of its own, not one that reproduces a paper: its own header, key facts and credit
+\renewcommand{\vignetteauthor}{Antonio Saragga Seabra}
+\renewcommand{\vignettedate}{28 November 2026}
+\renewcommand{\vignettelicense}{MIT}
+\fancyfoot[L]{\footnotesize\color{soft}\textbf{Pollis}\enspace Domain Packages\enspace·\enspace\nmtheme}
+\renewcommand{\nmhead}[3]{%
+  \renewcommand{\nmtheme}{#1}%
+  \thispagestyle{fancy}%
+  \begin{minipage}[c]{13mm}\pollislogo{11mm}\end{minipage}%
+  \begin{minipage}[c]{\dimexpr\linewidth-13mm\relax}
+    {\color{navy}\Large\bfseries Pollis}\enspace{\color{soft}Domain Packages}\hfill
+    {\color{deepamber}\small\bfseries\MakeUppercase{#1}}
+  \end{minipage}\par\vspace{7mm}
+  {\raggedright\color{navy}\fontsize{22}{26}\selectfont\bfseries #2\par}\vspace{4pt}
+  {\color{soft}\large #3}\par\vspace{5mm}}
+\renewcommand{\factsheet}[4]{%
+  \begin{tcolorbox}[enhanced, colback=pale, colframe=pale, boxrule=0pt, sharp corners,
+    left=7pt, right=7pt, top=5pt, bottom=5pt, fontupper=\small]
+  \begin{tabularx}{\linewidth}{@{}>{\leavevmode\bfseries\color{navy}}p{27mm}>{\leavevmode}X@{}}
+  Purpose & #1\\
+  Models & #2\\
+  Package & #3\\
+  Checked & #4
+  \end{tabularx}
+  \end{tcolorbox}}
+\renewcommand{\nmcredit}{%
+  \par\vfill
+  \begin{minipage}[b]{0.78\linewidth}\footnotesize\color{soft}
+  Package written and checked with Claude Code (Anthropic) in Pollis.\par
+  \textcopyright\ 2026 \vignetteauthor\enspace·\enspace Licensed under \vignettelicense\enspace·\enspace\vignettedate
+  \end{minipage}\hfill
+  \begin{minipage}[b]{0.18\linewidth}\raggedleft\pollislogo{9mm}\par\vspace{2pt}{\footnotesize contact@pollis.org}\end{minipage}}
+\newcolumntype{R}{>{\raggedleft\arraybackslash}X}
+\newcolumntype{L}{>{\raggedright\arraybackslash}X}
+\newcolumntype{P}[1]{>{\raggedright\arraybackslash}p{#1}}
+
+\begin{document}
+\emergencystretch=3em
+
+\nmhead{Automated Text Recognition}
+  {MedievalATR: automated text recognition of medieval manuscripts in Julia}
+  {Kraken's segmentation, recognition and fine-tuning, with its models, without Python}
+
+\factsheet
+  {To find the text lines of a manuscript page, read them with a trained model, and train that model further on a few
+   transcribed pages of a manuscript of one's own, giving the lines and the text Kraken gives.}
+  {blla, Kraken's default segmentation model, which finds baselines and text regions. CATMuS Medieval 1.6.2, a Kraken
+   recognition model of Old and Middle French, Latin, Spanish, Italian and other languages, or any Kraken recognition
+   model saved as a Core ML file (\texttt{.mlmodel}).}
+  {\package{MedievalATR}{https://github.com/Trumpingtons/MedievalATR.jl}, MIT. It computes the networks with
+   NNlib.jl, their gradient by a backward pass written by hand (or with Enzyme.jl) and the steps of training with
+   Optimisers.jl, reads page files with
+   EzXML.jl and images with FileIO.jl, and draws outlines with LibGEOS.jl.}
+  {Recognition against Kraken 7.2 on the 7,059 lines of the ICDAR 2026 test set: the same text on every line.
+   Segmentation on its 91 pages: the same 6,924 lines, with the same baselines, outlines, regions and reading order,
+   to the pixel. Training against PyTorch: the gradient of every weight within a few millionths of its largest value,
+   and two steps of AdamW within 0.00015 of the largest change. A fine-tuned model saved by MedievalATR is read by
+   Kraken, its probabilities within 0.0000016 of MedievalATR's.}
+
+\nmsection{The models}
+Kraken is an engine of automatic text recognition for historical documents (\nmcite{kiessling2019}{Kiessling, 2019};
+\nmcite{kiessling2025}{Kiessling, 2025}). Its segmenter, of \nmcite{kiessling2020}{Kiessling (2020)}, labels each
+pixel of a page and traces the baselines and regions from the labels; blla is its default model. Its recognition
+models read a line image as a sequence of columns with convolutions and bidirectional LSTM layers
+(\nmcite{hochreiter1997}{Hochreiter and Schmidhuber, 1997}), trained with the loss of connectionist temporal
+classification (CTC, \nmcite{graves2006}{Graves, Fernández, Gomez and Schmidhuber, 2006}). CATMuS Medieval, of
+\nmcite{pinche2026}{Pinche and 13 coauthors (2026)}, is one of them, trained on the CATMuS Medieval corpus
+(\nmcite{clerice2024}{Clérice and 17 coauthors, 2024}): its transcriptions are graphematic, abbreviations kept as
+written and each diacritic a character of its own (NFD). MedievalATR reads both models from the Core ML files in
+which Kraken saves them, and does with them what Kraken 7.2 does.
+
+\nmsection{From a page image to its text}
+\begin{valuetable}{@{}P{25mm} P{40mm} L@{}}
+Step & Function & What it computes \\ \midrule
+Models & \fn{load\_segmenter}, \fn{load\_model} & The two models, downloaded once, blla (\fn{:blla}) from Kraken's repository (5 MB) and CATMuS Medieval (\fn{:catmus\_medieval}) from Zenodo (16 MB), each checked by its SHA-256 checksum; \fn{load\_model} with a path reads any Kraken recognition model \\
+Lines & \fn{segment}, \fn{write\_alto}, \fn{write\_page\_xml} & The text lines and regions of a page image, each line with its baseline and outline, in reading order, written to an ALTO or PAGE file as Kraken writes it \\
+Page file & \fn{read\_page} & The image and text lines of an ALTO or PAGE file, each with its baseline, outline and transcription, as Kraken's \texttt{XMLPage} reads them \\
+Line image & \fn{cut\_line}, \fn{prepare\_line} & Each line cut out along its outline, straightened along its baseline, in grey, scaled to the model's height and padded, as the network's input \\
+Text & \fn{probabilities}, \fn{decode}, \fn{recognize} & The network's probability of each label at each column, the greedy CTC decoding, and the text of every line of a page, read on Julia's threads \\
+Training & \fn{fine\_tune}, \fn{save\_model} & The model trained further on transcribed pages, as \texttt{ketos train -i} trains it, and saved as a Kraken model file \\
+\end{valuetable}
+
+\nmsub{Use}
+{\small\begin{verbatim}
+using MedievalATR
+
+segmenter = load_segmenter(:blla)
+image = read_image("folio_12r.jpg")
+s = segment(segmenter, image; path = "folio_12r.jpg")
+write_alto("folio_12r.alto.xml", s)
+
+model = load_model(:catmus_medieval)
+for p in recognize(model, image, s.lines)
+    println(p.id, ": ", p.text)
+end
+
+pages = ["folio_1r.xml", "folio_1v.xml", "folio_2r.xml"]
+tuned, report = fine_tune(model, pages; validation = ["folio_2v.xml"],
+                           resize = :union)
+save_model("my_model.mlmodel", tuned)
+\end{verbatim}
+}
+
+\nmsection{The segmenter}
+blla reads the page in colour, scaled to 1,800 pixels high. Its network has five convolutions, the first two of
+stride 2, each followed by a group normalisation of 32 groups; bidirectional LSTM layers of 32 units along the width
+and then the height; a convolution of 1 by 1; LSTM layers along the height and then the width; and four output maps
+through a sigmoid: the starts of the lines, their ends, their baselines and the text regions. The maps are scaled
+back to the page, and \fn{segment} draws from them what Kraken's \texttt{blla.segment} draws.
+\begin{itemize}
+\item \textbf{Baselines.} The baseline map through Sato's ridge filter, thresholded at 0.17, thinned to a skeleton,
+  the skeleton's end points joined by paths of least cost along it, each path simplified, extended to the end of its
+  blob, and turned by the maps of starts and ends to run from the start of the line to its end.
+\item \textbf{Regions.} The blobs of the region map above 0.5, traced, joined where they overlap and simplified.
+\item \textbf{Outlines.} Around each baseline, the area the line may take, bounded by the page and by the other lines
+  and regions; then on each side the seam of least image features through that area.
+\item \textbf{Reading order.} Kraken's order of the lines and regions, in one of its four text directions.
+\item \textbf{Files.} \fn{write\_alto} and \fn{write\_page\_xml} lay the lines and regions out as Kraken's
+  serializers do, which eScriptorium and Transkribus open.
+\item \textbf{Arithmetic.} Each step computes as the libraries Kraken calls compute, as they are compiled for Apple
+  silicon: NumPy, SciPy, scikit-image, Pillow, Shapely with GEOS 3.13.1, which LibGEOS.jl calls, and PyTorch. One of
+  blla's group normalisations follows an LSTM along the height, where PyTorch sums in an order that depends on the
+  number of its threads, so \fn{segment} takes that number (\texttt{torch\_threads}, 1 by default, as
+  \texttt{kraken -{}-threads 1}).
+\end{itemize}
+
+\nmsection{Recognition}
+\begin{itemize}
+\item \textbf{Line images.} A straight baseline is rotated level and a bent one warped piecewise, the outside of the
+  outline left white, as Kraken cuts a line with Pillow; the line is then turned to grey, scaled to 120 pixels high
+  for CATMuS Medieval by Lanczos filtering, padded with 16 pixels at each end, and inverted, as Kraken prepares it.
+  Pillow's arithmetic, as Pillow is compiled for Apple silicon, fuses each product and sum into one rounding, and
+  MedievalATR does too.
+\item \textbf{Network.} The convolutions, max-pooling, reshaping, bidirectional LSTM layers and output layer of the
+  model's VGSL specification, with the weights laid out as Kraken loads them into PyTorch.
+\item \textbf{Decoding.} The greedy CTC decoding: the label of highest probability at each column, repeats merged and
+  blanks left out, each character with its columns and confidence.
+\end{itemize}
+
+\nmsection{Fine-tuning}
+\fn{fine\_tune} trains a recognition model further on the lines of transcribed ALTO or PAGE files, as Kraken 7.2's
+\texttt{ketos train -i} trains the model it loads, with ketos's defaults but for the size of a batch.
+\begin{itemize}
+\item \textbf{Lines.} Each line with a transcription, cut and prepared as for recognition; its text normalised as the
+  model's own were (NFD for CATMuS Medieval), runs of whitespace made one space and the ends stripped. Without
+  validation pages, a random tenth of the lines validates.
+\item \textbf{New characters.} With \texttt{resize = :fail}, the default, a character the model has no label for is
+  an error; with \texttt{resize = :union}, as \texttt{ketos train -{}-resize union}, each such character gets a label
+  after the model's own, and the output layer a row of Xavier-uniform weights and a zero bias for it.
+\item \textbf{Batches.} The lines shuffled at each epoch, \texttt{batch\_size} lines to a batch (by default as
+  many as the computer has cores, below), padded with zeros to the widest of the batch for the convolutions, and each
+  read only up to its own length by the LSTM layers, as PyTorch's packed sequences read it.
+\item \textbf{Loss.} The log-softmax of the output and PyTorch's CTC loss, summed over the lines of the batch, an
+  impossible alignment counted as zero, computed in single precision by PyTorch's forward and backward recursions.
+\item \textbf{Gradient.} By the backward pass of each layer of the network, written in MedievalATR, by default, or
+  by reverse-mode automatic differentiation (below), each line of a batch on one of Julia's threads. Dropout is as the model specifies it: CATMuS Medieval drops a tenth of the channels, whole, after each convolution and each of its
+  first two LSTM layers, and half of the values before its output layer. The masks come from a seed drawn for each
+  line, so a step can be repeated.
+\item \textbf{Step.} The gradient clipped to a norm of 1, then AdamW at a constant learning rate of 0.001, with betas
+  of 0.9 and 0.999 and no weight decay.
+\item \textbf{Validation and stopping.} After each epoch, the character accuracy, 1 less the character error rate,
+  and the word accuracy, 1 less the word error rate, on the validation lines, as Kraken measures them. Training stops
+  when the character accuracy has not improved for 10 epochs, and the model returned is that of the best epoch. A
+  word accuracy is below 0 when the words to insert, delete or substitute outnumber the words of the transcriptions.
+\end{itemize}
+
+\nmsub{AdamW}
+AdamW, of \nmcite{loshchilov2019}{Loshchilov and Hutter (2019)}, is Kraken's default optimiser: the step of Adam
+(\nmcite{kingma2015}{Kingma and Ba, 2015}), with a weight decay that is not scaled by it. \fn{fine\_tune} takes it from
+Optimisers.jl, whose \texttt{AdamW} applies PyTorch's rule. Kraken's LSTM layers have two biases for each gate, which
+always add up, and MedievalATR keeps their sum: AdamW is given half the sum and its step is counted twice, which is
+what PyTorch's two steps add up to, decay included, and the sum is counted twice in the norm of the gradient that is
+clipped.
+
+\nmsub{Batches and threads}
+The lines of a batch are differentiated at the same time, one on each of Julia's threads, so a batch keeps the
+processor busy only when it has a line for each core. \texttt{batch\_size = :auto}, the default, is therefore the
+number of the computer's cores (\texttt{Sys.CPU\_THREADS}), with Julia started with a thread on each
+(\texttt{julia -t auto}); a batch of 1, ketos's default, would leave all cores but one idle, since PyTorch shares the
+work of one line among its threads and MedievalATR does not. A batch of a given size gives the same model on every
+computer, whatever its cores; \texttt{:auto} gives a computer with other cores other batches, and so another model,
+so a fine-tuning that is to be repeated elsewhere names its number. CATMuS Medieval was trained with batches of 64.
+
+A batch's lines are differentiated in groups, as many lines at a time as there are threads, and no more than half
+of the computer's memory holds, at about 0.75~GB a line of 2,000 columns, so that a batch of 64 needs the memory of
+a group, not of 64 lines. The gradients of the lines are added in their order, so that the threads and the order in
+which they finish do not change the sum.
+
+\nmsub{The gradient}
+\texttt{backend = NoAutoDiff()}, the default, computes the gradient by the backward pass of each layer, written in
+MedievalATR: the forward pass of a line keeps what each layer's backward pass needs, and the backward pass goes from
+the gradient of the CTC loss with respect to the output back to the first convolution. A convolution's is NNlib's
+gradients of its filters and of its input, through the derivative of its activation; a dropout's, its mask again; a
+max-pooling's, NNlib's, to the largest value of each window; the reshape's, each value moved back where it came
+from; an LSTM layer's, backpropagation through time over the gates and states the forward pass keeps, with the
+products over a whole line by BLAS; the output layer's, two products of matrices. The first convolution's gradient
+with respect to the line itself is not computed, since nothing needs it.
+
+The backward pass is the default because it is exact, fast and safe: its gradient is that of automatic
+differentiation, within the rounding of single precision (below), Julia compiles it in some 10 seconds where Enzyme
+takes about two minutes, the gradient on the two drawn lines takes 0.8 seconds against Enzyme's 1.2, and it runs
+with Julia's garbage collector, which Enzyme's code cannot (next paragraph).
+
+\texttt{backend = AutoEnzyme()} (\nmcite{moses2020}{Moses and Churavy, 2020}), or \texttt{AutoMooncake()} with
+Mooncake loaded, computes the gradient by automatic differentiation instead, through DifferentiationInterface. Each gives the gradient in its own form, read back into the form of the layers
+before clipping and AdamW. The LSTM layers are not differentiated by the backend: their backward pass is given to each
+backend by a rule (Enzyme's, and Mooncake's own). Enzyme 0.13's code for the rest of the
+network does not always keep the arrays it passes from layer to layer alive for Julia's garbage collector, on Julia
+1.12 and 1.13, and a collection while it runs can free one in use and crash Julia. With Enzyme, the collector is
+therefore off while a group of lines is differentiated, and collects after it. Mooncake gives the same gradient
+without that, but on CATMuS Medieval's lines it takes some ten times longer than Enzyme.
+
+\nmsub{What is not ported}
+Kraken's options that \fn{fine\_tune} does not have: random distortions of the line images (\texttt{-{}-augment}, off
+by default); learning-rate schedules other than constant (cosine, exponential, step, 1cycle and reduce-on-plateau)
+and a warmup of the learning rate; a frozen backbone, the output layer alone trained over the first steps; gradient
+accumulation, which a larger batch gives too; the optimisers Adam, AdamW with Muon, SGD and RMSprop; and
+\texttt{-{}-resize new}, which keeps only the labels of the training texts. Neither are recognition models with
+group normalisation, nor texts written from right to left, which Kraken reorders. ketos trains with PyTorch
+Lightning, on a graphics processor when there is one; \fn{fine\_tune} trains on the processor's threads.
+
+\nmsection{Saving a fine-tuned model}
+\fn{save\_model} writes a recognition model into the Core ML file it was read from, field by field: the weights of
+each layer, the number of output labels, the codec, the VGSL specification and Kraken's metadata, as they now are. A
+model saved unchanged gives that file again, byte for byte. Kraken 7.2 and \fn{load\_model} read the file.
+
+The model \fn{fine\_tune} returns carries the metadata Kraken gives a model it has trained: \texttt{metrics}, the
+validation accuracies of each epoch up to the best, numbered from 0; \texttt{accuracy} emptied; the image mode of the
+training lines; \texttt{legacy\_polygons} false; \texttt{model\_type} \texttt{recognition}; and the codec and VGSL
+specification, which Kraken keeps in its metadata too. The parameters of the model's earlier training
+(\texttt{hyper\_params}) are kept, with the normalisation of its texts, so that a model fine-tuned again normalises its
+texts as before. ketos, with one epoch on two Czech pages, wrote a model without them and with \texttt{metrics} empty.
+
+\nmsection{How it was checked}
+A port is faithful when it gives what the original gives on the same input. On 27 November 2026, recognition and
+segmentation were run in Julia and in Kraken on the test set of the ICDAR 2026 Competition on Multilingual Medieval
+Handwriting Recognition (\nmcite{clerice2026}{Clérice and Kiessling, 2026}). On 28 November 2026 the loss, its
+gradient and two steps of training were compared with PyTorch on two lines of a drawn page, and a model saved by
+MedievalATR was read by Kraken.
+\begin{valuetable}{@{}P{25mm} L@{}}
+ & The comparison \\ \midrule
+Data & The 91 pages of the test set, in French, Latin, Spanish, Occitan and Czech, with their 7,059 lines in ALTO files; and a page drawn with two lines of Latin, one with a straight baseline and one with a bent one \\
+Model & CATMuS Medieval 1.6.2 and blla, the same files in both \\
+Reference & Kraken 7.2 on PyTorch 2.14.0, Pillow 13.0.0, NumPy 2.4.6, SciPy 1.16.3, scikit-image 0.26.0 and Shapely 2.1.2, with one thread for PyTorch; the training step as Kraken 7.2 writes it, with PyTorch's \texttt{AdamW} \\
+Julia & Julia 1.13.3 (1.13.4 for the gradient and the steps of AdamW), NNlib.jl 0.9.61, Enzyme.jl 0.13.221, Optimisers.jl 0.4.13 and LibGEOS.jl 0.9.6, on an Apple M4 \\
+\end{valuetable}
+
+\vspace{4pt}
+\begin{valuetable}{@{}P{38mm} L@{}}
+What & The result \\ \midrule
+Page files & \fn{read\_page} gives all 7,059 lines the same id, baseline, outline and transcription as \texttt{XMLPage} \\
+Line images & On the 706 lines whose images Kraken saved, the same cut line and the same network input, to the pixel \\
+Text & \fn{recognize} reads the same text as Kraken's \texttt{rpred} on all 7,059 lines, the one line Kraken leaves empty included; 1,152 seconds on 8 threads \\
+Segmentation & From the 91 page images, the same 6,924 lines as \texttt{blla.segment}, with the same baselines, outlines, regions and reading order, to the pixel \\
+Loss and gradient & On the two drawn lines as one batch, the loss 18.6386299 against PyTorch's 18.6385670, a relative 0.0000034, and the gradient of each of CATMuS Medieval's 34 weight tensors within a few millionths of its largest value (0.0000037 for the median tensor), 0.000030 in the first convolution, which sums over every pixel of the lines: by the backward pass written by hand, by Enzyme and by Mooncake alike \\
+Two steps of AdamW & On the two lines one after the other, with a weight decay of 0.01: the norms of the gradients before clipping 197.0978 and 350.3734 (350.3733 with Enzyme), against PyTorch's 197.0919 and 350.3677; the change of every weight within 0.00012 of the largest change of its tensor (0.00015 with Enzyme) \\
+Saving & CATMuS Medieval saved unchanged: its file, byte for byte. Saved with two labels added and every weight changed: read back by Kraken with the same codec, specification and metadata, and both drawn lines read as MedievalATR reads them, the probabilities within 0.0000016 \\
+\end{valuetable}
+
+\nmsub{The character error rate of CATMuS Medieval on the test set}
+Since \fn{recognize} reads the same text as Kraken, it scores as Kraken does. Scored as the competition scores, the
+truth of each line its words joined by single spaces, in NFD, pooled over the lines of each language:
+\begin{valuetable}{@{}L >{\raggedleft\arraybackslash}p{30mm} >{\raggedleft\arraybackslash}p{30mm}@{}}
+Language & Character error rate & Word error rate \\ \midrule
+French & 3.98\% & 17.63\% \\
+Latin & 12.92\% & 43.40\% \\
+Spanish & 10.97\% & 35.70\% \\
+Occitan & 7.92\% & 36.84\% \\
+Czech & 25.92\% & 78.98\% \\ \midrule
+Task 1, the mean of French, Latin and Spanish & 9.29\% & 32.24\% \\
+Task 1, as the competition publishes Kraken's & 9.30\% & 32.24\% \\
+\end{valuetable}
+
+\nmsub{What the check does not cover}
+\begin{itemize}
+\item \textbf{Other processors.} The images and outlines follow the arithmetic of Pillow, NumPy and GEOS as compiled
+  for Apple silicon. Kraken on a machine whose Pillow does not fuse products and sums can differ from MedievalATR by
+  one grey level at a few pixels on an outline's edge.
+\item \textbf{Other models.} Recognition was compared with CATMuS Medieval and segmentation with blla. Models with
+  other layers, such as group normalisation in a recognition model, were not.
+\item \textbf{Whole trainings.} The gradient and two steps of AdamW were compared with PyTorch, not a whole training:
+  the shuffling, the dropout masks and the new labels' weights are drawn by Julia's generator, not PyTorch's, so a
+  training does not follow ketos's step for step.
+\end{itemize}
+
+\nmsection{References}
+{\footnotesize\raggedright\setlength{\parskip}{1pt}
+\nmref{clerice2026}{Clérice, T. and Kiessling, B. (2026). ICDAR 2026 Competition on Multilingual Medieval Handwriting Recognition. Test set with its transcriptions, CC BY 4.0. Zenodo. \nmdoi{10.5281/zenodo.19884972}}
+\nmref{clerice2024}{Clérice, T., Pinche, A., Vlachou-Efstathiou, M., Chagué, A., Camps, J.-B., Gille Levenson, M., Brisville-Fertin, O., Boschetti, F., Fischer, F., Gervers, M., Boutreux, A., Manton, A., Gabay, S., O'Connor, P., Haverals, W., Kestemont, M., Vandyck, C. and Kiessling, B. (2024). CATMuS Medieval: a multilingual large-scale cross-century dataset in Latin script for handwritten text recognition and beyond. \emph{Document Analysis and Recognition -- ICDAR 2024}, Lecture Notes in Computer Science, 174--194. \href{https://doi.org/10.1007/978-3-031-70543-4_11}{\color{pblue}doi:10.1007/978-3-031-70543-4\_11}}
+\nmref{graves2006}{Graves, A., Fernández, S., Gomez, F. and Schmidhuber, J. (2006). Connectionist temporal classification: labelling unsegmented sequence data with recurrent neural networks. \emph{Proceedings of the 23rd International Conference on Machine Learning}, 369--376. \nmdoi{10.1145/1143844.1143891}}
+\nmref{hochreiter1997}{Hochreiter, S. and Schmidhuber, J. (1997). Long short-term memory. \emph{Neural Computation}, 9(8), 1735--1780. \nmdoi{10.1162/neco.1997.9.8.1735}}
+\nmref{kiessling2019}{Kiessling, B. (2019). Kraken -- a universal text recognizer for the humanities. \emph{Digital Humanities 2019 (DH2019)}, Utrecht. \nmdoi{10.34894/z9g2ex}}
+\nmref{kiessling2020}{Kiessling, B. (2020). A modular region and text line layout analysis system. \emph{2020 17th International Conference on Frontiers in Handwriting Recognition (ICFHR)}, 313--318. \nmdoi{10.1109/ICFHR2020.2020.00064}}
+\nmref{kiessling2025}{Kiessling, B. (2025). Version 5 of the Kraken ATR engine for the humanities. \emph{Document Analysis and Recognition -- ICDAR 2025}, Lecture Notes in Computer Science, 443--458. \href{https://doi.org/10.1007/978-3-032-04624-6_26}{\color{pblue}doi:10.1007/978-3-032-04624-6\_26}}
+\nmref{kingma2015}{Kingma, D. P. and Ba, J. L. (2015). Adam: a method for stochastic optimization. \emph{International Conference on Learning Representations}. \nmdoi{10.48550/arXiv.1412.6980}}
+\nmref{loshchilov2019}{Loshchilov, I. and Hutter, F. (2019). Decoupled weight decay regularization. \emph{International Conference on Learning Representations}. \nmdoi{10.48550/arXiv.1711.05101}}
+\nmref{moses2020}{Moses, W. S. and Churavy, V. (2020). Instead of rewriting foreign code for machine learning, automatically synthesize fast gradients. \href{https://arxiv.org/abs/2010.01709}{\color{pblue}arXiv:2010.01709}}
+\nmref{pinche2026}{Pinche, A., Clérice, T., Vlachou-Efstathiou, M., Chagué, A., Camps, J.-B., Gille Levenson, M., Brisville-Fertin, O., Boschetti, F., Fischer, F., Gervers, M., Boutreux, A., Manton, A., Gabay, S. and Ferrante, G. (2026). CATMuS Medieval 1.6.2. Kraken recognition model, CC BY 4.0. Zenodo. \nmdoi{10.5281/zenodo.21488839}}
+}
+
+\nmcredit
+\end{document}

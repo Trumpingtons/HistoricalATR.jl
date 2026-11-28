@@ -1,0 +1,13 @@
+# The vignette of MedievalATR.jl, shown in Package Vignettes once the package is installed.
+article = ""
+author = "Antonio Saragga Seabra"
+citation = ""
+description = "Kraken's blla segmenter and its recognition models, such as CATMuS Medieval, run in Julia, with fine-tuning on transcribed pages and saving as a Kraken model, checked against Kraken 7.2 and PyTorch"
+license = "MIT"
+method = "Automated text recognition of medieval manuscripts"
+package = "MedievalATR"
+repository = "https://github.com/Trumpingtons/MedievalATR.jl"
+source = "MedievalATR.tex"
+title = "MedievalATR: automated text recognition of medieval manuscripts in Julia"
+topic = "Automated Text Recognition"
+version = "0.1.3"
