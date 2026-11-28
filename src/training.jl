@@ -30,7 +30,7 @@ function training_text(text::AbstractString, form)
 	form === nothing || (text = Base.Unicode.normalize(text, form))
 	text = String(strip(map(c -> isspace(c) ? ' ' : c, text)))
 	any(right_to_left, text) &&
-		throw(ArgumentError("MedievalATR does not put right-to-left text in display order as Kraken does: $(repr(text))"))
+		throw(ArgumentError("HistoricalATR does not put right-to-left text in display order as Kraken does: $(repr(text))"))
 	text
 end
 
@@ -204,7 +204,7 @@ Keywords, Kraken's defaults first, but for the size of a batch:
   number of the computer's cores (`Sys.CPU_THREADS`), so that a batch keeps every core busy when Julia runs a thread on
   each; a number is that many lines. A batch is the same on every computer only as a number: with `:auto`, a computer
   with other cores trains in other steps. Kraken's default is 1; CATMuS Medieval was trained with batches of 64.
-- `backend = NoAutoDiff()`: the gradient by MedievalATR's own backward pass, written by hand for every layer; or by an
+- `backend = NoAutoDiff()`: the gradient by HistoricalATR's own backward pass, written by hand for every layer; or by an
   automatic differentiation, through DifferentiationInterface: `AutoEnzyme()` or `AutoMooncake()` (with Mooncake
   loaded).
 - `learning_rate = 1e-3`, `weight_decay = 0.0`: AdamW with PyTorch's rule, at a constant learning rate.
@@ -228,9 +228,9 @@ function fine_tune(model::Recognizer, pages::AbstractVector{<:AbstractString}; v
 	batch_size isa Int && batch_size >= 1 ||
 		throw(ArgumentError("batch_size is a number of lines (1 or more) or :auto, not $(repr(batch_size))."))
 	resize in (:fail, :union) || throw(ArgumentError("resize is :fail or :union, not $(repr(resize))."))
-	model.height > 0 || throw(ArgumentError("MedievalATR trains models whose lines are scaled to a height."))
+	model.height > 0 || throw(ArgumentError("HistoricalATR trains models whose lines are scaled to a height."))
 	any(layer -> layer isa GroupNorm, model.layers) &&
-		throw(ArgumentError("MedievalATR does not train a recognition model with group normalisation."))
+		throw(ArgumentError("HistoricalATR does not train a recognition model with group normalisation."))
 	form = normalization === nothing ? nothing : Symbol(normalization)
 	train, skipped = training_lines(model, pages, form)
 	if isempty(validation)

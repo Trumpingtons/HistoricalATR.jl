@@ -1,6 +1,6 @@
-# MedievalATR.jl
+# HistoricalATR.jl
 
-Automated text recognition of medieval manuscripts in Julia. MedievalATR reads the models that
+Automated text recognition of historical documents in Julia. HistoricalATR reads the models that
 [Kraken](https://kraken.re) saves (`.mlmodel`), and does what Kraken 7.2 does with them:
 
 - **Segmentation:** with blla, Kraken's default segmentation model, it finds the text lines and regions of a page
@@ -18,13 +18,13 @@ itself.
 
 ```julia
 using Pkg
-Pkg.add(url="https://github.com/Trumpingtons/MedievalATR.jl")
+Pkg.add(url="https://github.com/Trumpingtons/HistoricalATR.jl")
 ```
 
 ## Quick start
 
 ```julia
-using MedievalATR
+using HistoricalATR
 
 model = load_model(:catmus_medieval)        # downloaded from Zenodo the first time, then kept
 page = read_page("folio_12r.xml")           # an ALTO or PAGE file with baselines and line polygons
@@ -59,7 +59,7 @@ save_model("my_model.mlmodel", tuned)        # read by load_model, and by Kraken
 `resize = :union` adds a label for each character of the transcriptions the model has none for; by default such a
 character is an error. `batch_size` is the number of lines of each step of training: by default `:auto`, the number of
 the computer's cores, so that every core works on a batch when Julia runs a thread on each (`julia -t auto`); a
-number gives the same batches on every computer (Kraken's default is 1). The gradient is computed by MedievalATR's own
+number gives the same batches on every computer (Kraken's default is 1). The gradient is computed by HistoricalATR's own
 backward pass, written by hand for every layer (`backend = NoAutoDiff()`, the default); `backend = AutoEnzyme()`,
 or `AutoMooncake()` with Mooncake loaded, computes it by automatic differentiation instead, through
 DifferentiationInterface.
@@ -87,7 +87,7 @@ DifferentiationInterface.
 
 ## Recognition, as Kraken reads a line
 
-MedievalATR follows Kraken 7.2 step by step, and was checked against it on the 7,059 lines of the CMMHWR26 test set
+HistoricalATR follows Kraken 7.2 step by step, and was checked against it on the 7,059 lines of the CMMHWR26 test set
 (French, Latin, Spanish, Occitan and Czech):
 
 - **Pages:** `read_page` gives every line the same id, baseline, polygon and transcription as Kraken's `XMLPage`.
@@ -154,7 +154,7 @@ trains the model it loads, with ketos's defaults:
 
 AdamW is Kraken's default optimiser, and `fine_tune` takes it from Optimisers.jl, whose `AdamW` applies PyTorch's
 rule: the step of Adam (Kingma and Ba, 2015) and a weight decay that is not scaled by it. Kraken's LSTMs have two
-biases for each gate, which always add up, and MedievalATR keeps their sum; AdamW is given half the sum and its step
+biases for each gate, which always add up, and HistoricalATR keeps their sum; AdamW is given half the sum and its step
 counted twice, which is what PyTorch's two steps add up to, and the sum is counted twice in the norm of the gradient
 that is clipped.
 
@@ -163,7 +163,7 @@ distance of the text read from each line's text summed over the lines and divide
 texts, and the word accuracy, the same of the words. A word accuracy is below 0 when the words to insert, delete or
 substitute outnumber the words of the transcriptions, as Kraken's can be. `report` gives both for every epoch.
 
-### Kraken's training and MedievalATR's
+### Kraken's training and HistoricalATR's
 
 `ketos train -i` loads the model, trains it with PyTorch Lightning, on a GPU when there is one, saves a checkpoint
 after each epoch and converts the best one into a model file (safetensors by default, Core ML with
@@ -206,8 +206,8 @@ model fine-tuned again normalizes its texts as before; ketos leaves them out and
   change of every weight within 1.2e-4 of the largest change of its tensor (1.5e-4 with Enzyme).
 - **Saving:** CATMuS Medieval saved unchanged is its file, byte for byte. Saved with two labels added and every weight
   changed, it is read back with the same layers, codec, specification and metadata, and Kraken 7.2 reads it with the
-  same codec, specification and metadata, and reads both lines of the drawn page as MedievalATR does, its
-  probabilities within 1.6e-6 of MedievalATR's.
+  same codec, specification and metadata, and reads both lines of the drawn page as HistoricalATR does, its
+  probabilities within 1.6e-6 of HistoricalATR's.
 
 The first `ctc_gradient` or `fine_tune` of a session takes about 10 seconds more, while Julia compiles the backward
 pass; then the gradient on the two lines of the drawn page takes 0.8 seconds. With Enzyme, the first takes about two
@@ -216,12 +216,12 @@ minutes more, while Enzyme compiles the gradient of the network, and then the tw
 
 ## Vignette
 
-[vignette/MedievalATR.tex](vignette/MedievalATR.tex) describes the segmenter, recognition and fine-tuning, and how each
+[vignette/HistoricalATR.tex](vignette/HistoricalATR.tex) describes the segmenter, recognition and fine-tuning, and how each
 was checked against Kraken 7.2 and PyTorch.
 
 ## Tests
 
-The tests compare MedievalATR with values computed by Pillow 13 and Kraken 7.2: polygon masks, Lanczos scaling, ALTO
+The tests compare HistoricalATR with values computed by Pillow 13 and Kraken 7.2: polygon masks, Lanczos scaling, ALTO
 and PAGE reading, the lines of a small drawn page, cut, prepared and read, the CTC loss of Kraken's training on those
 lines, its gradient and two steps of training, blla's network on that page, and the lines, regions and ALTO file
 Kraken makes from drawn maps that stand in for the network's. They also save a model unchanged and changed, and read
@@ -229,15 +229,15 @@ it back.
 
 ## The models
 
-blla is Kraken's default segmentation model, published with Kraken under the Apache 2.0 licence. MedievalATR downloads
+blla is Kraken's default segmentation model, published with Kraken under the Apache 2.0 licence. HistoricalATR downloads
 it from Kraken's repository, as Kraken 7.2 ships it, and checks its SHA-256 checksum.
 
 CATMuS Medieval 1.6.2 (Pinche, Clérice and 12 coauthors, 2026, [10.5281/zenodo.21488839](https://doi.org/10.5281/zenodo.21488839))
 is a Kraken model trained on Old and Middle French, Latin, Spanish (and other languages of Spain) and Italian. Its
 transcriptions are graphematic: abbreviations are not expanded, and each diacritic is a character of its own (NFD). It
-is published under the Creative Commons Attribution 4.0 licence. MedievalATR downloads it from Zenodo and checks its
+is published under the Creative Commons Attribution 4.0 licence. HistoricalATR downloads it from Zenodo and checks its
 SHA-256 checksum. It is not bundled with the package.
 
 ## Licence
 
-MIT. The models MedievalATR downloads keep their own licences.
+MIT. The models HistoricalATR downloads keep their own licences.

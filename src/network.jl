@@ -202,7 +202,7 @@ function activate(y, name::Symbol)
 	name === :relu && return NNlib.relu.(y)
 	name === :tanh && return tanh.(y)
 	name in (:linear, :sigmoid) && return y
-	error("The activation $(name) is not one MedievalATR computes.")
+	error("The activation $(name) is not one HistoricalATR computes.")
 end
 
 """

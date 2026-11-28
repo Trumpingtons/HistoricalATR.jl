@@ -342,7 +342,7 @@ function write_alto(path::AbstractString, s::Segmentation)
 	            <processingCategory>contentGeneration</processingCategory>
 	            <processingStepDescription>Baseline and region segmentation</processingStepDescription>
 	            <processingSoftware>
-	                <softwareName>MedievalATR.jl</softwareName>
+	                <softwareName>HistoricalATR.jl</softwareName>
 	                <softwareVersion>$(pkgversion(@__MODULE__))</softwareVersion>
 	            </processingSoftware>
 	        </Processing>
@@ -417,7 +417,7 @@ function write_page_xml(path::AbstractString, s::Segmentation)
 	<?xml version="1.0" encoding="UTF-8"?>
 	<PcGts xmlns="http://schema.primaresearch.org/PAGE/gts/pagecontent/2019-07-15" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://schema.primaresearch.org/PAGE/gts/pagecontent/2019-07-15 http://schema.primaresearch.org/PAGE/gts/pagecontent/2019-07-15/pagecontent.xsd">
 	    <Metadata>
-	        <Creator>MedievalATR.jl $(pkgversion(@__MODULE__))</Creator>
+	        <Creator>HistoricalATR.jl $(pkgversion(@__MODULE__))</Creator>
 	        <Created>$(date)</Created>
 	        <LastChange>$(date)</LastChange>
 	    </Metadata>

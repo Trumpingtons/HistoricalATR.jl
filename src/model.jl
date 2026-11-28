@@ -34,7 +34,7 @@ function layerkind(layer::Bytes)
 	for f in fields(layer)
 		haskey(KINDS, f.number) && return KINDS[f.number], f.bytes
 	end
-	error("The layer $(text(layer, 1)) is of a kind MedievalATR does not read.")
+	error("The layer $(text(layer, 1)) is of a kind HistoricalATR does not read.")
 end
 
 """The weights of field `number` of the parameters `params` (a WeightParams message, its floats in field 1)."""
@@ -83,9 +83,9 @@ function read_layers(network::Bytes, source::AbstractString)
 		kind, params = layerkind(layer)
 		name = text(layer, 1)
 		if kind === :convolution
-			integer(params, 60) == 0 || error("Layer $(name) of $(source) is a transposed convolution, which MedievalATR does not compute.")
+			integer(params, 60) == 0 || error("Layer $(name) of $(source) is a transposed convolution, which HistoricalATR does not compute.")
 			all(==(1), integers(params, 40)) ||
-				error("Layer $(name) of $(source) is a dilated convolution, which MedievalATR does not compute.")
+				error("Layer $(name) of $(source) is a dilated convolution, which HistoricalATR does not compute.")
 			out, in = integer(params, 1), integer(params, 2)
 			kh, kw = integers(params, 20)
 			strides = integers(params, 30)
@@ -120,7 +120,7 @@ function read_layers(network::Bytes, source::AbstractString)
 			elseif class == "dropout"
 				push!(layers, Dropout(parameters["p"], parameters["dim"]))
 			else
-				error("Layer $(name) of $(source) is a custom layer $(class), which MedievalATR does not compute.")
+				error("Layer $(name) of $(source) is a custom layer $(class), which HistoricalATR does not compute.")
 			end
 		elseif kind === :bidirectional_lstm
 			hidden = integer(params, 2)
@@ -179,7 +179,7 @@ function load_model(path::AbstractString)
 	codec = JSON.parse(user["codec"])
 	labels = fill("", maximum(maximum, values(codec)) + 1)
 	for (code, label) in codec
-		length(label) == 1 || error("The codec of $(path) maps a text to several labels, which MedievalATR does not decode.")
+		length(label) == 1 || error("The codec of $(path) maps a text to several labels, which HistoricalATR does not decode.")
 		labels[label[1] + 1] = code
 	end
 	height, _, channels = input_shape(user["vgsl"], path)

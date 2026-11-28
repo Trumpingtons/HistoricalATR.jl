@@ -1,4 +1,4 @@
-# The published models MedievalATR reads by name, downloaded once into a scratch space and checked against their
+# The published models HistoricalATR reads by name, downloaded once into a scratch space and checked against their
 # SHA-256 checksums.
 
 """A published model: where it is downloaded from, its file name and its SHA-256 checksum."""
@@ -25,10 +25,10 @@ const MODELS = Dict(
 	model_path(name::Symbol) -> String
 
 The path of the published model `name` (`:catmus_medieval` or `:blla`), downloaded the first time it is asked for into
-MedievalATR's scratch space and checked against its SHA-256 checksum.
+HistoricalATR's scratch space and checked against its SHA-256 checksum.
 """
 function model_path(name::Symbol)
-	haskey(MODELS, name) || throw(ArgumentError("MedievalATR has no model named $(name); it has $(join(sort!(collect(keys(MODELS))), ", "))."))
+	haskey(MODELS, name) || throw(ArgumentError("HistoricalATR has no model named $(name); it has $(join(sort!(collect(keys(MODELS))), ", "))."))
 	model = MODELS[name]
 	path = joinpath(Scratch.@get_scratch!("models"), model.file)
 	isfile(path) && return path

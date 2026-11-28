@@ -46,7 +46,7 @@ function layer_forward(layer::Linear, x::Array{Float32, 4}, len::Int, seed, k::I
 end
 
 layer_forward(layer, x, len, seed, k) =
-	throw(ArgumentError("MedievalATR has no backward pass of $(typeof(layer)) in training."))
+	throw(ArgumentError("HistoricalATR has no backward pass of $(typeof(layer)) in training."))
 
 """
 The backward pass of `layer`, from what its forward pass `saved` and `dy`, the gradient with respect to its output: the

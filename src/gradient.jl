@@ -328,7 +328,7 @@ function training_layer(layer::BidirectionalLSTM, x::Array{Float32, 4}, len::Int
 end
 
 training_layer(layer::GroupNorm, x, len, seed, k) =
-	throw(ArgumentError("MedievalATR does not train a recognition model with group normalisation."))
+	throw(ArgumentError("HistoricalATR does not train a recognition model with group normalisation."))
 
 function training_layer(layer, x::Array{Float32, 4}, len::Int, seed, k::Int)
 	y = layer(x)
@@ -389,7 +389,7 @@ function check_batch(model::Recognizer, lines, texts)
 	length(lines) == length(texts) || throw(ArgumentError("$(length(lines)) lines for $(length(texts)) texts"))
 	isempty(lines) && throw(ArgumentError("No lines to compute the loss on."))
 	any(layer -> layer isa GroupNorm, model.layers) &&
-		throw(ArgumentError("MedievalATR does not train a recognition model with group normalisation."))
+		throw(ArgumentError("HistoricalATR does not train a recognition model with group normalisation."))
 end
 
 """
@@ -418,7 +418,7 @@ end
 The loss of [`ctc_loss`](@ref) and its gradient with respect to every weight of `model`: `gradients` has one entry for
 each of `model.layers`, of the same type, holding in place of each weight its gradient (a layer without weights is
 itself). The gradient of the network is computed, the lines on Julia's threads, by `backend`: `NoAutoDiff()`,
-MedievalATR's own backward pass, written by hand for every layer; or an automatic differentiation, through
+HistoricalATR's own backward pass, written by hand for every layer; or an automatic differentiation, through
 DifferentiationInterface: `AutoEnzyme()` (Enzyme) or `AutoMooncake()` (with Mooncake loaded).
 """
 function ctc_gradient(model::Recognizer, lines::AbstractVector{<:AbstractMatrix{<:Real}}, texts::AbstractVector{<:AbstractString};
@@ -447,7 +447,7 @@ end
 
 """
 The CTC loss of one line, `x` of `len` columns (padded) with the labels `target` and the dropout of `seed`, and its
-gradient with respect to `layers`, in the form of `layers`. With `NoAutoDiff()`, by MedievalATR's own backward pass
+gradient with respect to `layers`, in the form of `layers`. With `NoAutoDiff()`, by HistoricalATR's own backward pass
 ([`backpropagation`](@ref)); otherwise by `backend` through DifferentiationInterface, as the gradient of
 `weighted_logits`, whose preparation is made under `preparing`, one line at a time, since not every backend prepares
 safely on several threads at once.

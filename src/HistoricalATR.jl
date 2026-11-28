@@ -1,10 +1,10 @@
 """
-	MedievalATR
+	HistoricalATR
 
-Automated text recognition of medieval manuscripts in Julia: Kraken's recognition models, such as CATMuS Medieval,
+Automated text recognition of historical documents in Julia: Kraken's recognition models, such as CATMuS Medieval,
 read from the files Kraken saves and computed as Kraken computes them.
 """
-module MedievalATR
+module HistoricalATR
 
 import ADTypes
 import ColorTypes
@@ -29,7 +29,7 @@ export Recognizer, Character, load_model, probabilities, decode, transcription, 
 export TextLine, Page, Prediction, read_page, read_image, recognize, write_predictions, model_path
 export Segmenter, load_segmenter, Segmentation, Region, segment, write_alto, write_page_xml
 export ctc_loss, ctc_gradient, fine_tune, save_model
-# the gradient of fine_tune and ctc_gradient (`backend`), from ADTypes: MedievalATR's own backward pass or an
+# the gradient of fine_tune and ctc_gradient (`backend`), from ADTypes: HistoricalATR's own backward pass or an
 # automatic differentiation
 using ADTypes: NoAutoDiff, AutoEnzyme, AutoMooncake
 export NoAutoDiff, AutoEnzyme, AutoMooncake

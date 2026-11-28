@@ -1,4 +1,4 @@
-# Saving a Kraken recognition model to a Core ML file (.mlmodel), which Kraken and MedievalATR read: the file the model
+# Saving a Kraken recognition model to a Core ML file (.mlmodel), which Kraken and HistoricalATR read: the file the model
 # was read from, field by field, with the weights of its network, the number of its output labels, its codec, its VGSL
 # specification and Kraken's metadata as they now are. A model saved as it was read gives that file again, byte for byte.
 
@@ -62,7 +62,7 @@ function weight_params(f::Field, values::AbstractArray{Float32}; resized::Bool =
 	rewrite(f.bytes) do g
 		g.number == 1 || return nothing
 		g.wire == 2 && (resized || length(g.bytes) == 4length(values)) ||
-			error("A weight of the model is stored in a form MedievalATR does not write ($(length(g.bytes)) bytes for $(length(values)) numbers).")
+			error("A weight of the model is stored in a form HistoricalATR does not write ($(length(g.bytes)) bytes for $(length(values)) numbers).")
 		collect(reinterpret(UInt8, htol.(vec(values))))
 	end
 end
@@ -155,7 +155,7 @@ function save_model(path::AbstractString, model::Recognizer)
 							t.number == 5 || return nothing
 							rewrite(t.bytes) do a
 								a.number == 1 || return nothing
-								a.wire == 2 || error("The output shape of the model is stored in a form MedievalATR does not write.")
+								a.wire == 2 || error("The output shape of the model is stored in a form HistoricalATR does not write.")
 								shape = integers(t.bytes, 1)
 								length(shape) == 4 || error("The output of the model has the shape $(shape), not (batch, labels, height, width).")
 								shape[2] = labels
