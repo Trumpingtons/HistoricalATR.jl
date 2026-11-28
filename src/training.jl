@@ -1,8 +1,9 @@
 # Fine-tuning a Kraken recognition model as Kraken 7.2's `ketos train` trains a model it loads (`-i`), with its
 # defaults: the lines of ALTO or PAGE files and their transcriptions, the texts normalised as Kraken's training data
-# normalises them, batches of shuffled lines, the CTC loss with dropout, the gradient clipped to a norm of 1, AdamW (by
-# Optimisers.jl, with PyTorch's rule) at a constant learning rate, the character accuracy on validation lines after each epoch, and early stopping,
-# the model of the best epoch kept. No augmentation.
+# normalises them, batches of shuffled lines, the CTC loss with dropout, the gradient clipped to a norm of 1, a step of
+# an Optimisers.jl rule (by default AdamW, with PyTorch's rule) at a constant learning rate, the character accuracy on
+# validation lines after each epoch, and early stopping, the model of the best epoch kept; the training lines augmented
+# as Kraken's are on request (augment.jl).
 
 """
 	TrainingLine
@@ -86,10 +87,28 @@ function add_labels(model::Recognizer, characters::Vector{String}, rng)
 	rows = Float32.((2 .* rand(rng, Float32, k, inputs) .- 1) .* bound)
 	layers = copy(model.layers)
 	layers[end] = Linear(vcat(output.weight, rows), vcat(output.bias, zeros(Float32, k)))
-	labels = length(model.codec) + k
-	vgsl = replace(model.vgsl, r"O(\{\w+\})?1c\d+" => s -> replace(s, r"\d+$" => string(labels)))
-	Recognizer(layers, vcat(model.codec, characters), model.height, model.channels, vgsl, model.metadata, model.file)
+	Recognizer(layers, vcat(model.codec, characters), model.height, model.channels,
+		output_labels(model.vgsl, length(model.codec) + k), model.metadata, model.file)
 end
+
+"""
+`model` with only the output labels `keep` (their indices in its codec, in order), as Kraken's `--resize new` keeps
+those of the characters of the training texts: the other rows of the output layer and their biases are removed, and the
+labels after them renumbered to close the gaps.
+"""
+function keep_labels(model::Recognizer, keep::Vector{Int})
+	length(keep) == length(model.codec) && return model
+	output = model.layers[end]
+	output isa Linear || throw(ArgumentError("The last layer of the model is not an output layer to remove labels from."))
+	layers = copy(model.layers)
+	layers[end] = Linear(output.weight[keep, :], output.bias[keep])
+	Recognizer(layers, model.codec[keep], model.height, model.channels, output_labels(model.vgsl, length(keep)),
+		model.metadata, model.file)
+end
+
+"""The VGSL specification `vgsl` with an output layer of `labels` labels."""
+output_labels(vgsl::AbstractString, labels::Int) =
+	replace(vgsl, r"O(\{\w+\})?1c\d+" => s -> replace(s, r"\d+$" => string(labels)))
 
 """
 The weights of `layers`, each with the number of PyTorch's parameters it stands for: 2 for an LSTM's bias, the sum of
@@ -98,7 +117,7 @@ PyTorch's two, which have the same gradient and move by the same step.
 function weights(layers)
 	out = Tuple{Array{Float32}, Int}[]
 	for layer in layers
-		if layer isa Convolution || layer isa Linear
+		if layer isa Convolution || layer isa Linear || layer isa GroupNorm
 			push!(out, (layer.weight, 1), (layer.bias, 1))
 		elseif layer isa BidirectionalLSTM
 			for d in (layer.forward, layer.backward)
@@ -110,26 +129,73 @@ function weights(layers)
 end
 
 """
-Optimisers.jl's AdamW (`couple = true`, PyTorch's rule: betas 0.9 and 0.999, epsilon 1e-8) and its state for each of
-the weights of a network.
+An Optimisers.jl rule and its state for each of the weights of a network.
 """
-struct Optimiser{R}
+struct Optimiser{R <: Optimisers.AbstractRule}
 	rule::R
 	states::Vector{Any}
 end
 
-function Optimiser(weights, learning_rate::Real, weight_decay::Real)
-	rule = Optimisers.AdamW(learning_rate, (0.9, 0.999), weight_decay)
-	Optimiser(rule, Any[Optimisers.init(rule, w) for (w, _) in weights])
+Optimiser(rule::Optimisers.AbstractRule, weights) = Optimiser(rule, Any[Optimisers.init(rule, w) for (w, _) in weights])
+
+"""
+Kraken's default optimiser: Optimisers.jl's AdamW with PyTorch's rule (`couple = true`), a learning rate of 0.001,
+betas 0.9 and 0.999, epsilon 1e-8 and no weight decay.
+"""
+kraken_adamw() = Optimisers.AdamW(1e-3, (0.9, 0.999), 0.0)
+
+"""The learning rate of `rule` (that of the first rule of a chain that has one), or `nothing` for a rule without one."""
+function rule_learning_rate(rule::Optimisers.AbstractRule)
+	hasproperty(rule, :eta) && return Float64(rule.eta)
+	rule isa Optimisers.OptimiserChain || return nothing
+	rates = [Float64(r.eta) for r in rule.opts if hasproperty(r, :eta)]
+	isempty(rates) ? nothing : first(rates)
 end
 
 """
-One step of AdamW on `weights` with their `gradients`. An LSTM's bias, the sum of PyTorch's two, takes the step of each:
-twice the update of half of it, so that its weight decay is that of the two.
+The learning rate of PyTorch's `CosineAnnealingLR`, as Kraken's `--schedule cosine` steps it at the end of each epoch:
+`base` after 0 steps, falling to `minimum` after `epochs` and rising again after that, `steps` the steps taken.
 """
-function step!(optimiser::Optimiser, weights, gradients)
-	for (k, ((w, copies), g)) in enumerate(zip(weights, gradients))
-		optimiser.states[k], update = Optimisers.apply!(optimiser.rule, optimiser.states[k], copies == 1 ? w : w ./ copies, g)
+cosine_rate(base::Float64, minimum::Float64, epochs::Int, steps::Int) =
+	minimum + (base - minimum) * (1 + cos(π * steps / epochs)) / 2
+
+"""
+The learning rate and momentum of PyTorch's `OneCycleLR` after `t` of its `total` steps, at its defaults, as Kraken's
+`--schedule 1cycle` makes it: from `base` / 25 up to `base` over the first 30% of the steps and down to `base` / 250,000
+over the rest, each along a cosine, the momentum the other way, from 0.95 down to 0.85 and back.
+"""
+function one_cycle(base::Float64, total::Int, t::Int)
+	anneal(from, to, p) = to + (from - to) / 2 * (1 + cos(π * p))
+	initial = base / 25
+	up = 0.3 * total - 1
+	t <= up && return anneal(initial, base, t / up), anneal(0.95, 0.85, t / up)
+	p = (t - up) / (total - 1 - up)
+	anneal(base, initial / 1e4, p), anneal(0.85, 0.95, p)
+end
+
+"""
+`rule` at the learning rate `rate` and, unless it is `nothing`, the momentum `momentum`: the first beta of Adam's
+family, the `rho` of `Momentum` and `Nesterov`, as PyTorch's `OneCycleLR` sets a `betas` or a `momentum`.
+"""
+function step_rule(rule::Optimisers.AbstractRule, base, rate, momentum)
+	momentum === nothing && return rate == base ? rule : Optimisers.adjust(rule, rate)
+	hasproperty(rule, :beta) && return Optimisers.adjust(rule; eta = rate, beta = (momentum, rule.beta[2]))
+	rule isa Union{Optimisers.Momentum, Optimisers.Nesterov} && return Optimisers.adjust(rule; eta = rate, rho = momentum)
+	Optimisers.adjust(rule, rate)
+end
+
+"""
+One step of the optimiser's rule (or of `rule`, the same rule at another learning rate) on the weights of `active`
+(their indices; by default all) with their `gradients`; the others, and their state, are left as they are. An LSTM's bias, the sum of PyTorch's two, takes
+the step of each: twice the update of half of it. That is PyTorch's two steps exactly for a rule whose update is a
+function of the gradient and its state, plus a decay in proportion to the weight, as AdamW's, Adam's, SGD's with
+momentum and RMSProp's are.
+"""
+function step!(optimiser::Optimiser, weights, gradients; rule::Optimisers.AbstractRule = optimiser.rule,
+		active = eachindex(weights))
+	for k in active
+		(w, copies), g = weights[k], gradients[k]
+		optimiser.states[k], update = Optimisers.apply!(rule, optimiser.states[k], copies == 1 ? w : w ./ copies, g)
 		w .-= copies .* Base.Broadcast.materialize(update)
 	end
 end
@@ -192,7 +258,7 @@ end
 	fine_tune(model, pages; validation = String[], kwargs...) -> (model, report)
 
 `model` trained further on the text lines of `pages` (paths of ALTO or PAGE files with baselines, line polygons and
-transcriptions), as Kraken 7.2's `ketos train -i` trains a model it loads, with its defaults, and without augmentation.
+transcriptions), as Kraken 7.2's `ketos train -i` trains a model it loads, with its defaults (no augmentation unless asked for).
 The lines of `validation` (other page files) measure the character accuracy after each epoch; without them, a random
 tenth of the lines of `pages` does (`partition`, the share kept for training). The model given is not changed: the
 model returned is the one of the epoch of best accuracy, with Kraken's metadata of a trained model (the validation
@@ -200,37 +266,95 @@ metrics of its epochs up to that one), and [`save_model`](@ref) writes it as a C
 
 Keywords, Kraken's defaults first, but for the size of a batch:
 
-- `batch_size = :auto`: the lines of each step of AdamW, padded to the widest, run on Julia's threads; `:auto` is the
+- `batch_size = :auto`: the lines of each step of training, padded to the widest, run on Julia's threads; `:auto` is the
   number of the computer's cores (`Sys.CPU_THREADS`), so that a batch keeps every core busy when Julia runs a thread on
   each; a number is that many lines. A batch is the same on every computer only as a number: with `:auto`, a computer
   with other cores trains in other steps. Kraken's default is 1; CATMuS Medieval was trained with batches of 64.
 - `backend = NoAutoDiff()`: the gradient by HistoricalATR's own backward pass, written by hand for every layer; or by an
   automatic differentiation, through DifferentiationInterface: `AutoEnzyme()` or `AutoMooncake()` (with Mooncake
   loaded).
-- `learning_rate = 1e-3`, `weight_decay = 0.0`: AdamW with PyTorch's rule, at a constant learning rate.
+- `optimiser = Optimisers.AdamW(1e-3, (0.9, 0.999), 0.0)`: the rule of each step, any of Optimisers.jl's; by default
+  Kraken's, AdamW with PyTorch's rule, a learning rate of 0.001 and no weight decay. For example
+  `Optimisers.Adam(1e-4)`, CATMuS Medieval's own training, `Optimisers.AdamW(1e-3, (0.9, 0.999), 0.01)`, with a weight
+  decay, or `Optimisers.Momentum(1e-3, 0.9)`, SGD with momentum.
+- `learning_rate = nothing`: the rule's own learning rate; a number in its place (ketos's `--lrate`). It is the rate the
+  warmup rises to and the schedule starts from.
+- `warmup = 0`: the number of steps over which the learning rate rises to `learning_rate` (ketos's `--warmup`), as
+  Kraken raises it: its first step is at the full rate, since it sets the rate of each step after the one before, and
+  the next are at 1/warmup, 2/warmup and so on of it, up to the whole.
+- `schedule = :constant`: or one of Kraken's schedules (ketos's `--schedule`), PyTorch's, as Kraken steps them, at
+  Kraken's defaults. Those of an epoch are stepped at its end, once the warmup is over:
+  - `:cosine`, cosine annealing: the learning rate falls from `learning_rate` to `cosine_minimum = 1e-6` over
+    `cosine_epochs = 10` epochs (`--cos-min-lr`, `--cos-max`), and rises again after them;
+  - `:exponential`: the learning rate times `gamma = 0.1` after each epoch (`--gamma`);
+  - `:step`: times `gamma` after every `step_size = 10` epochs (`--step-size`);
+  - `:reduce_on_plateau`: times `plateau_factor = 0.1` (Kraken's `rop_factor`, which ketos's command line does not
+    set) once the character accuracy of the validation lines has not
+    improved by a relative 0.0001 for more than `plateau_patience = 5` epochs (`--sched-patience`), stepped after the
+    validation.
+  `:one_cycle` (`1cycle`) is stepped after every step once the warmup is over, over `epochs` times the number of
+  training lines, as Kraken counts it (so with batches of more than one line the cycle is not finished): the rate rises
+  from a 25th of `learning_rate` to it over the first 30% and falls to a 250,000th of it, and the momentum (Adam's first
+  beta, or `Momentum`'s) falls from 0.95 to 0.85 and rises back; it needs a number of `epochs`. Adam's correction of
+  its first moment is then Optimisers.jl's, the product of the betas of the steps, where PyTorch's is the current beta
+  to the power of the steps. Or a
+  function of the step, numbered from 1, that gives its learning rate, such as `t -> 1e-3 * 0.99^t` or a schedule of
+  ParameterSchedulers.jl, which composes a warmup of its own; with it, `learning_rate` and `warmup` are not given.
+- `freeze_backbone = 0`: the number of steps over which only the output layer is trained (ketos's `--freeze-backbone`):
+  the other layers, the backbone, keep their weights and take no step, and their optimiser state starts when they do.
 - `epochs = nothing`: training stops when the accuracy has not improved for `lag = 10` epochs, after at least
   `min_epochs = 0`; a number of epochs trains for that many.
 - `normalization`: the Unicode normalization of the texts (`:NFD`, `:NFC`, `:NFKD`, `:NFKC` or `nothing`); by default the
   model's own, from its training, as CATMuS Medieval's NFD.
-- `resize = :fail`: a character of the texts the model has no label for is an error; `:union` adds a label for each.
-- `rng = Random.default_rng()`: the shuffling of the lines, the validation lines, the dropout and the new labels' weights.
+- `resize = :fail`: a character of the texts the model has no label for is an error; `:union` adds a label for each
+  (ketos's `--resize union`); `:new` keeps only the labels of the characters of the training texts, removing the
+  model's others and their rows of the output layer, and adds a label for each character it has none for, in the order
+  the characters first appear in the training lines (ketos's `--resize new`, which narrows the alphabet only when a
+  training text has a character the model has no label for; `:new` always does).
+- `augment = false`: each training line distorted at random before each step (ketos's `--augment`), as Kraken 7.2's
+  augmentation distorts it: half the lines are left as they are; the others get up to 3 of 13 distortions, each drawn
+  with its probability: a warp (an affine map, a perspective, a rotation of up to 2 degrees or an elastic warp), the ink
+  dilated or eroded, show-through of the verso, ruled lines, the strokes of the lines above and below, a brightness, a
+  gamma, an uneven light, a microfilm's contrast and grain, noise, a slight blur and a small rectangle erased (and a
+  grey copy, which a grey line already is). The draws are `rng`'s, so the distortions are Kraken's in kind, not value
+  for value. The validation lines are not distorted.
+- `rng = Random.default_rng()`: the shuffling of the lines, the validation lines, the dropout, the augmentation and the
+  new labels' weights.
 - `verbose = true`: a line for each epoch.
 
-`report` gives the epochs (each with its mean loss per line, character and word accuracies and seconds), the best of
-them, the number of training and validation lines, the lines left out and the characters added.
+`report` gives the epochs (each with its mean loss per line, character and word accuracies, seconds and the learning
+rate of its last step), the best of
+them, the number of training and validation lines, the lines left out and the characters added and removed.
 """
 function fine_tune(model::Recognizer, pages::AbstractVector{<:AbstractString}; validation::AbstractVector{<:AbstractString} = String[],
-		batch_size::Union{Int, Symbol} = :auto, learning_rate::Real = 1e-3, weight_decay::Real = 0.0,
-		epochs::Union{Nothing, Int} = nothing, lag::Int = 10, min_epochs::Int = 0, partition::Real = 0.9,
-		normalization = default_normalization(model), resize::Symbol = :fail, rng = Random.default_rng(), verbose::Bool = true,
+		batch_size::Union{Int, Symbol} = :auto, optimiser::Optimisers.AbstractRule = kraken_adamw(),
+		learning_rate::Union{Nothing, Real} = nothing, warmup::Int = 0, schedule = :constant, cosine_epochs::Int = 10,
+		cosine_minimum::Real = 1e-6, gamma::Real = 0.1, step_size::Int = 10, plateau_factor::Real = 0.1,
+		plateau_patience::Int = 5, freeze_backbone::Int = 0, epochs::Union{Nothing, Int} = nothing, lag::Int = 10, min_epochs::Int = 0, partition::Real = 0.9,
+		normalization = default_normalization(model), resize::Symbol = :fail, augment::Bool = false,
+		rng = Random.default_rng(), verbose::Bool = true,
 		backend::ADTypes.AbstractADType = ADTypes.NoAutoDiff())
 	batch_size === :auto && (batch_size = Sys.CPU_THREADS)
 	batch_size isa Int && batch_size >= 1 ||
 		throw(ArgumentError("batch_size is a number of lines (1 or more) or :auto, not $(repr(batch_size))."))
-	resize in (:fail, :union) || throw(ArgumentError("resize is :fail or :union, not $(repr(resize))."))
+	resize in (:fail, :union, :new) || throw(ArgumentError("resize is :fail, :union or :new, not $(repr(resize))."))
+	# a schedule of the caller's: a function of the step, numbered from 1, giving its learning rate
+	scheduled = !(schedule isa Symbol)
+	if scheduled ? !applicable(schedule, 1) : !(schedule in (:constant, :cosine, :exponential, :step, :reduce_on_plateau, :one_cycle))
+		throw(ArgumentError("schedule is :constant, :cosine, :exponential, :step, :reduce_on_plateau, :one_cycle or a function of the step, not $(repr(schedule))."))
+	end
+	schedule === :one_cycle && epochs === nothing && throw(ArgumentError("schedule = :one_cycle needs a number of epochs."))
+	step_size >= 1 && plateau_patience >= 0 || throw(ArgumentError("step_size is 1 or more epochs, and plateau_patience 0 or more."))
+	scheduled && (learning_rate !== nothing || warmup > 0) &&
+		throw(ArgumentError("A schedule function gives the learning rate of every step: learning_rate and warmup are for Kraken's schedules."))
+	warmup >= 0 && freeze_backbone >= 0 && cosine_epochs >= 1 ||
+		throw(ArgumentError("warmup and freeze_backbone are 0 or more steps, and cosine_epochs 1 or more epochs."))
+	base = learning_rate === nothing ? rule_learning_rate(optimiser) : Float64(learning_rate)
+	base === nothing && (learning_rate !== nothing || warmup > 0 || schedule !== :constant) &&
+		throw(ArgumentError("$(typeof(optimiser)) has no learning rate to set, warm up or schedule."))
+	learning_rate === nothing || (optimiser = Optimisers.adjust(optimiser, base))
 	model.height > 0 || throw(ArgumentError("HistoricalATR trains models whose lines are scaled to a height."))
-	any(layer -> layer isa GroupNorm, model.layers) &&
-		throw(ArgumentError("HistoricalATR does not train a recognition model with group normalisation."))
+	check_backend(model.layers, backend)
 	form = normalization === nothing ? nothing : Symbol(normalization)
 	train, skipped = training_lines(model, pages, form)
 	if isempty(validation)
@@ -247,41 +371,91 @@ function fine_tune(model::Recognizer, pages::AbstractVector{<:AbstractString}; v
 	codes = Set(model.codec)
 	failing = [line.text for line in train if !can_encode(model, line.text)]
 	missing_characters = sort(unique(string(c) for text in failing for c in text if !(string(c) in codes)))
-	if !isempty(failing)
-		resize === :fail && throw(ArgumentError("The training texts have characters the model has no label for: " *
-			join(missing_characters, " ") * ". Use resize = :union to add them."))
-		alphabet = Set(string(c) for line in train for c in line.text)
-		missing_characters = sort([c for c in alphabet if !(c in codes)])
+	removed_characters = String[]
+	resize === :fail && !isempty(failing) && throw(ArgumentError("The training texts have characters the model has no " *
+		"label for: " * join(missing_characters, " ") * ". Use resize = :union or :new to add them."))
+	tuned = deepcopy(model)
+	if resize === :new
+		# Kraken's merge of the model's codec with that of the training texts: the model's labels of their characters
+		# (and the blank) kept in order, then the characters it has none for, in their order of first appearance
+		alphabet = unique(string(c) for line in train for c in line.text)
+		characters = Set(alphabet)
+		keep = [label for (label, code) in enumerate(model.codec) if isempty(code) || code in characters]
+		removed_characters = [code for code in model.codec if !isempty(code) && !(code in characters)]
+		missing_characters = [c for c in alphabet if !(c in codes)]
+		tuned = keep_labels(tuned, keep)
+	elseif !isempty(failing)
+		missing_characters = sort([c for c in Set(string(c) for line in train for c in line.text) if !(c in codes)])
 	end
-	tuned = add_labels(deepcopy(model), missing_characters, rng)
+	tuned = add_labels(tuned, missing_characters, rng)
 	targets = [encode(tuned, line.text) for line in train]
 	layers = Tuple(tuned.layers)
 	parameters = weights(layers)
-	optimiser = Optimiser(parameters, learning_rate, weight_decay)
-	history = NamedTuple{(:epoch, :loss, :accuracy, :word_accuracy, :seconds), Tuple{Int, Float64, Float64, Float64, Float64}}[]
+	state = Optimiser(optimiser, parameters)
+	# the weights of the output layer, the last, which alone are trained while the backbone is frozen
+	output = length(weights(Base.front(layers))) + 1:length(parameters)
+	# Kraken's count of steps (Lightning's global step), the learning rate (and the momentum of a 1cycle) of the next
+	# step, the steps of the schedule, and the best accuracy and the epochs without it of a reduce-on-plateau
+	steps, rate, momentum, scheduler_steps, plateau_best, plateau_bad = 0, base, nothing, 0, -Inf, 0
+	cycle = schedule === :one_cycle ? epochs * length(train) : 0
+	schedule === :one_cycle && ((rate, momentum) = one_cycle(base, cycle, 0))
+	history = NamedTuple{(:epoch, :loss, :accuracy, :word_accuracy, :seconds, :learning_rate),
+		Tuple{Int, Float64, Float64, Float64, Float64, Union{Nothing, Float64}}}[]
 	best, best_layers, best_score = 0, deepcopy(tuned.layers), -Inf
 	# Lightning's early stopping on the accuracy: once it calls for a stop, training stops when `min_epochs` are done
 	score_to_beat, waiting, stopping = -Inf, 0, false
 	verbose && println("Training on ", length(train), " lines, validating on ", length(valid), " lines",
-		isempty(missing_characters) ? "" : ", with $(length(missing_characters)) new characters", ".")
+		isempty(missing_characters) ? "" : ", with $(length(missing_characters)) new characters",
+		isempty(removed_characters) ? "" : ", without $(length(removed_characters)) of the model's", ".")
 	epoch = 0
 	while epochs === nothing || epoch < epochs
 		epoch += 1
 		started = time()
 		total = 0.0
+		used = rate
 		for batch in Iterators.partition(Random.randperm(rng, length(train)), batch_size)
 			lines = [line_input(train[i].image) for i in batch]
+			augment && (lines = [Augmentation.augment(rng, x) for x in lines])
 			seeds = [rand(rng, UInt64) for _ in batch]
+			frozen = steps < freeze_backbone
 			loss, gradient = batch_gradient(layers, padded_lines(lines), [size(x, 2) for x in lines], targets[batch], seeds;
-				backend)
+				backend, first_trained = frozen ? length(layers) : 1)
 			total += loss
 			gradients = [g for (g, _) in weights(gradient)]
-			clip!(gradients, parameters, 1.0)
-			step!(optimiser, parameters, gradients)
+			active = frozen ? output : eachindex(parameters)
+			scheduled && (rate = Float64(schedule(steps + 1)))
+			used = rate
+			clip!(gradients[active], parameters[active], 1.0)
+			step!(state, parameters, gradients; rule = step_rule(optimiser, base, rate, momentum), active)
+			# Kraken's warmup sets the learning rate of the next step after each step
+			warmup > 0 && steps < warmup && (rate = min(1.0, (steps + 1) / warmup) * base)
+			steps += 1
+			if schedule === :one_cycle && steps >= warmup
+				scheduler_steps += 1
+				rate, momentum = one_cycle(base, cycle, scheduler_steps)
+			end
+		end
+		if schedule in (:cosine, :exponential, :step) && steps >= warmup
+			scheduler_steps += 1
+			rate = schedule === :cosine ? cosine_rate(base, Float64(cosine_minimum), cosine_epochs, scheduler_steps) :
+				schedule === :exponential ? base * gamma^scheduler_steps : base * gamma^(scheduler_steps ÷ step_size)
 		end
 		score, words = accuracy(tuned, valid, batch_size)
+		# PyTorch's ReduceLROnPlateau on the accuracy (mode max, a relative threshold of 0.0001, no cooldown)
+		if schedule === :reduce_on_plateau && steps >= warmup
+			if score > plateau_best * (1 + 1e-4)
+				plateau_best, plateau_bad = score, 0
+			else
+				plateau_bad += 1
+			end
+			if plateau_bad > plateau_patience
+				reduced = rate * plateau_factor
+				rate - reduced > 1e-8 && (rate = reduced)
+				plateau_bad = 0
+			end
+		end
 		push!(history, (epoch = epoch, loss = total / length(train), accuracy = score, word_accuracy = words,
-			seconds = time() - started))
+			seconds = time() - started, learning_rate = used))
 		verbose && println("Epoch ", epoch, ": mean loss ", round(total / length(train); digits = 4), ", accuracy ",
 			round(score; digits = 4), ", ", round(time() - started; digits = 1), " s")
 		verbose && flush(stdout)
@@ -303,7 +477,7 @@ function fine_tune(model::Recognizer, pages::AbstractVector{<:AbstractString}; v
 	result = Recognizer(best_layers, tuned.codec, tuned.height, tuned.channels, tuned.vgsl,
 		trained_metadata(tuned, history[1:best], train), tuned.file)
 	result, (epochs = history, best = best, training_lines = length(train), validation_lines = length(valid),
-		skipped_lines = skipped, added_characters = missing_characters)
+		skipped_lines = skipped, added_characters = missing_characters, removed_characters = removed_characters)
 end
 
 """

@@ -56,8 +56,15 @@ tuned, report = fine_tune(model, pages; validation = ["folio_2v.xml"], resize = 
 save_model("my_model.mlmodel", tuned)        # read by load_model, and by Kraken
 ```
 
-`resize = :union` adds a label for each character of the transcriptions the model has none for; by default such a
-character is an error. `batch_size` is the number of lines of each step of training: by default `:auto`, the number of
+`resize = :union` adds a label for each character of the transcriptions the model has none for; `resize = :new` also
+removes the labels of the characters the transcriptions do not have; by default such a character is an error. `optimiser` is the rule of each step, any of Optimisers.jl's: by default Kraken's, AdamW at a
+learning rate of 0.001; `optimiser = Optimisers.Adam(1e-4)` gives CATMuS Medieval's own optimiser and learning rate.
+As in ketos, `learning_rate` sets the rule's learning rate (`--lrate`), `warmup` raises it over a number of steps
+(`--warmup`), `schedule = :cosine` lowers it along a cosine from epoch to epoch (`--schedule cosine`, with
+`cosine_epochs` and `cosine_minimum`; also `:exponential`, `:step`, `:reduce_on_plateau` and `:one_cycle`, Kraken's
+other schedules; or any function of the step, numbered from 1, that gives its learning rate,
+such as a schedule of ParameterSchedulers.jl), and `freeze_backbone` trains only the output layer over a number of steps
+(`--freeze-backbone`). `batch_size` is the number of lines of each step of training: by default `:auto`, the number of
 the computer's cores, so that every core works on a batch when Julia runs a thread on each (`julia -t auto`); a
 number gives the same batches on every computer (Kraken's default is 1). The gradient is computed by HistoricalATR's own
 backward pass, written by hand for every layer (`backend = NoAutoDiff()`, the default); `backend = AutoEnzyme()`,
@@ -137,18 +144,40 @@ trains the model it loads, with ketos's defaults:
   of whitespace made single spaces and the ends stripped.
 - **New characters:** with `resize = :fail` (the default) a character the model has no label for is an error; with
   `resize = :union`, as `ketos train --resize union`, each such character gets a label after the model's own, and the
-  output layer a row of Xavier-uniform weights and a zero bias for it.
+  output layer a row of Xavier-uniform weights and a zero bias for it. With `resize = :new`, as `--resize new`, the
+  model keeps only its labels of the characters of the training texts, in its order, and the rows of the output layer
+  for them; the characters it has none for get a label after them, in the order they first appear in the training
+  lines. ketos narrows the alphabet only when a training text has a character the model has no label for; `:new`
+  always does. The report lists the characters added and removed.
 - **Batches:** the lines shuffled at each epoch, padded with zeros to the widest of the batch for the convolutions, and
   each read only up to its own length by the LSTMs, as PyTorch's packed sequences read it.
+- **Augmentation:** with `augment = true`, as `--augment`, each training line is distorted at random before each step,
+  as Kraken 7.2's augmentation distorts it: half the lines are left as they are, and the others get up to 3 of its 13
+  distortions, each with Kraken's probability and ranges: a warp (an affine map, a perspective, a rotation or an
+  elastic warp, sampled by NNlib's `grid_sample` as torchvision samples them), the ink dilated or eroded, show-through
+  of the verso, ruled lines, the strokes of the lines above and below, a brightness, a gamma, an uneven light, a
+  microfilm's contrast and grain, noise, a slight blur and a small rectangle erased. The draws are Julia's, from `rng`,
+  so the distortions are Kraken's in kind, not value for value. The validation lines are not distorted.
 - **Loss:** the log-softmax of the output and PyTorch's CTC loss, summed over the lines of the batch, an impossible
   alignment counted as zero (`zero_infinity`), computed in float32 with PyTorch's forward and backward recursions.
-- **Gradient:** by the backward pass of each layer, written by hand, backpropagation through time in the LSTMs, or by
+- **Gradient:** by the backward pass of each layer, written by hand, backpropagation through time in the LSTMs and
+  PyTorch's backward pass of group normalisation, as in CATMuS-Print's models, or by
   reverse-mode automatic differentiation of the network with Enzyme (Moses and Churavy, 2020) or Mooncake; each
   line of a batch on one of Julia's threads. Dropout is as the model specifies it: CATMuS Medieval's drops a tenth of
   the channels, whole, after each convolution and each of its first two LSTMs, as PyTorch's `Dropout2d`, and half of
   the values before its output layer. Its masks come from a seed for each line, so that a step can be repeated.
-- **Step:** the gradient clipped to a norm of 1, then AdamW (Loshchilov and Hutter, 2019) at a constant learning rate
-  of 0.001, with betas of 0.9 and 0.999 and no weight decay, as ketos's defaults are.
+- **Step:** the gradient clipped to a norm of 1, then a step of the optimiser at a constant learning rate: by default
+  AdamW (Loshchilov and Hutter, 2019) at 0.001, with betas of 0.9 and 0.999 and no weight decay, as ketos's defaults
+  are, or any other rule of Optimisers.jl (`optimiser`).
+- **Warmup, schedule and a frozen backbone:** as Kraken's, all off by default. The warmup sets the learning rate of
+  each step after the step before, as Kraken does, so its first step is at the full rate and the next at 1/n, 2/n and
+  so on of it. The cosine schedule is PyTorch's cosine annealing, stepped at the end of each epoch once the warmup is
+  over, from the learning rate down to 1e-6 over 10 epochs, Kraken's defaults, and up again after them. The exponential and
+  step schedules are PyTorch's too, stepped the same way; reduce-on-plateau after each epoch's validation, on its
+  character accuracy; 1cycle after every step, over the epochs times the number of training lines, as Kraken counts
+  it, with the first beta of AdamW cycled too. While the
+  backbone is frozen, the layers before the output layer take no step and the pass back stops at the output layer;
+  their optimiser state starts when they first take a step, as PyTorch's does.
 - **Epochs:** after each epoch, the character and word accuracies on the validation lines; training stops when the
   character accuracy has not improved for 10 epochs (`lag`), and the model returned is that of the best epoch.
 
@@ -156,7 +185,9 @@ AdamW is Kraken's default optimiser, and `fine_tune` takes it from Optimisers.jl
 rule: the step of Adam (Kingma and Ba, 2015) and a weight decay that is not scaled by it. Kraken's LSTMs have two
 biases for each gate, which always add up, and HistoricalATR keeps their sum; AdamW is given half the sum and its step
 counted twice, which is what PyTorch's two steps add up to, and the sum is counted twice in the norm of the gradient
-that is clipped.
+that is clipped. That holds for any rule whose step is a function of the gradient and its state, plus a decay in
+proportion to the weight, as Adam's, SGD's with momentum and RMSProp's are. Kraken's other optimisers, Adam, SGD and
+RMSprop, are rules of Optimisers.jl too (`Adam`, `Momentum`, `RMSProp`), but only AdamW is checked against PyTorch.
 
 Validation measures what Kraken's measures: the character accuracy, 1 less the character error rate, the edit
 distance of the text read from each line's text summed over the lines and divided by the number of characters of the
@@ -172,14 +203,9 @@ best model with a report of its epochs, which `save_model` writes as a Core ML f
 
 Not ported:
 
-- **Augmentation:** Kraken's random distortions of the line images (`--augment`), off by default in ketos.
-- **Learning-rate schedules other than constant:** cosine, exponential, step, 1cycle and reduce-on-plateau, and the
-  warmup of the learning rate (`--warmup`).
-- **A frozen backbone** (`--freeze-backbone`), training only the output layer for some steps.
 - **Gradient accumulation** (`--accumulate-grad-batches`), which a larger `batch_size` gives too.
-- **Other optimisers:** Adam, AdamW with Muon, SGD and RMSprop.
-- **`--resize new`**, which keeps only the labels of the training texts.
-- **Recognition models with group normalisation**, and texts written from right to left, which Kraken reorders.
+- **AdamW with Muon**, which Optimisers.jl does not have.
+- **Texts written from right to left**, which Kraken reorders.
 
 ### Saving a fine-tuned model
 

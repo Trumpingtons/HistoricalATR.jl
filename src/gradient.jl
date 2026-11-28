@@ -1,8 +1,9 @@
 # The loss of Kraken 7.2's training of a recognition model and its gradient: the lines of a batch run through the network
 # as Kraken runs a batch (each line padded to the widest, and cut to its own length where an LSTM packs the sequences),
 # the CTC loss on the log-softmax of the output summed over the lines, both as PyTorch computes them on the CPU, and the
-# gradient of every weight of the network by Enzyme, the LSTMs' by backpropagation through time written here, in a rule
-# for Enzyme. In evaluation mode dropout is left out; in training its masks are drawn from a seed for each line, so that
+# gradient of every weight of the network, by HistoricalATR's own backward pass (backward.jl) or by automatic
+# differentiation through DifferentiationInterface, the LSTMs' by backpropagation through time written here, in a rule
+# for Enzyme (and for Mooncake in its extension). In evaluation mode dropout is left out; in training its masks are drawn from a seed for each line, so that
 # the gradient's pass through the network draws the same.
 
 """
@@ -327,9 +328,6 @@ function training_layer(layer::BidirectionalLSTM, x::Array{Float32, 4}, len::Int
 	training_lstm(layer, len < size(x, 1) ? x[1:len, :, :, :] : x), len
 end
 
-training_layer(layer::GroupNorm, x, len, seed, k) =
-	throw(ArgumentError("HistoricalATR does not train a recognition model with group normalisation."))
-
 function training_layer(layer, x::Array{Float32, 4}, len::Int, seed, k::Int)
 	y = layer(x)
 	y, sequence_length(layer, x, y, len)
@@ -388,8 +386,15 @@ end
 function check_batch(model::Recognizer, lines, texts)
 	length(lines) == length(texts) || throw(ArgumentError("$(length(lines)) lines for $(length(texts)) texts"))
 	isempty(lines) && throw(ArgumentError("No lines to compute the loss on."))
-	any(layer -> layer isa GroupNorm, model.layers) &&
-		throw(ArgumentError("HistoricalATR does not train a recognition model with group normalisation."))
+end
+
+"""
+Whether `backend` differentiates every layer of `layers`: group normalisation only by HistoricalATR's own backward pass,
+since its moments are PyTorch's sums, in an order of PyTorch's, which no automatic differentiation is given a rule for.
+"""
+function check_backend(layers, backend::ADTypes.AbstractADType)
+	backend isa ADTypes.NoAutoDiff || !any(layer -> layer isa GroupNorm, layers) ||
+		throw(ArgumentError("A model with group normalisation is trained with HistoricalATR's own backward pass, backend = NoAutoDiff()."))
 end
 
 """
@@ -424,6 +429,7 @@ DifferentiationInterface: `AutoEnzyme()` (Enzyme) or `AutoMooncake()` (with Moon
 function ctc_gradient(model::Recognizer, lines::AbstractVector{<:AbstractMatrix{<:Real}}, texts::AbstractVector{<:AbstractString};
 		backend::ADTypes.AbstractADType = ADTypes.NoAutoDiff())
 	check_batch(model, lines, texts)
+	check_backend(model.layers, backend)
 	layers = Tuple(model.layers)
 	loss, total = batch_gradient(layers, padded_lines(lines), [size(line, 2) for line in lines], [encode(model, t) for t in texts],
 		fill(nothing, length(lines)); backend)
@@ -448,11 +454,13 @@ end
 """
 The CTC loss of one line, `x` of `len` columns (padded) with the labels `target` and the dropout of `seed`, and its
 gradient with respect to `layers`, in the form of `layers`. With `NoAutoDiff()`, by HistoricalATR's own backward pass
-([`backpropagation`](@ref)); otherwise by `backend` through DifferentiationInterface, as the gradient of
+([`backpropagation`](@ref)), of the layers from the `first_trained`-th on, the others' left at zero; otherwise, of
+every layer, by `backend` through DifferentiationInterface, as the gradient of
 `weighted_logits`, whose preparation is made under `preparing`, one line at a time, since not every backend prepares
 safely on several threads at once.
 """
-function line_gradient(backend::ADTypes.AbstractADType, preparing::ReentrantLock, layers::Tuple, x, len, seed, target)
+function line_gradient(backend::ADTypes.AbstractADType, preparing::ReentrantLock, layers::Tuple, x, len, seed, target,
+		first_trained::Int)
 	logits, _ = training_logits(layers, x, len, seed)
 	loss, weights = ctc_loss_and_gradient(logits, target)
 	DI = DifferentiationInterface
@@ -461,8 +469,8 @@ function line_gradient(backend::ADTypes.AbstractADType, preparing::ReentrantLock
 	loss, as_layers(layers, DI.gradient(weighted_logits, prep, backend, layers, contexts...))
 end
 
-line_gradient(::ADTypes.NoAutoDiff, preparing::ReentrantLock, layers::Tuple, x, len, seed, target) =
-	backpropagation(layers, x, len, seed, target)
+line_gradient(::ADTypes.NoAutoDiff, preparing::ReentrantLock, layers::Tuple, x, len, seed, target, first_trained::Int) =
+	backpropagation(layers, x, len, seed, target, first_trained)
 
 """
 The number of lines of `width` columns (padded) to differentiate at a time: one for each of Julia's threads, at most
@@ -482,7 +490,8 @@ always keep the arrays it passes from layer to layer alive for the collector, wh
 1.12 and 1.13), so a collection during its pass can crash Julia. A group's memory is that of its lines, whatever the
 size of the batch.
 """
-function batch_gradient(layers::Tuple, xs, lens, targets, seeds; backend::ADTypes.AbstractADType = ADTypes.NoAutoDiff())
+function batch_gradient(layers::Tuple, xs, lens, targets, seeds; backend::ADTypes.AbstractADType = ADTypes.NoAutoDiff(),
+		first_trained::Int = 1)
 	total = Enzyme.make_zero(layers)
 	losses = zeros(Float32, length(xs))
 	isempty(xs) && return 0f0, total
@@ -494,7 +503,8 @@ function batch_gradient(layers::Tuple, xs, lens, targets, seeds; backend::ADType
 		try
 			Threads.@threads :dynamic for j in eachindex(group)
 				i = group[j]
-				losses[i], shadows[j] = line_gradient(backend, preparing, layers, xs[i], lens[i], seeds[i], targets[i])
+				losses[i], shadows[j] = line_gradient(backend, preparing, layers, xs[i], lens[i], seeds[i], targets[i],
+					first_trained)
 			end
 		finally
 			enzyme && GC.enable(collecting)

@@ -121,11 +121,19 @@ end
 `x` normalised as PyTorch 2.14 normalises it on the CPU with `torch_threads` threads, which matters only to a
 channels-last tensor.
 """
-function (layer::GroupNorm)(x::Array{Float32, 4}; torch_threads::Int = 1)
-	layer.channels_last && return channels_last_groupnorm(layer, x, torch_threads)
+(layer::GroupNorm)(x::Array{Float32, 4}; torch_threads::Int = 1) = first(normalise(layer, x, torch_threads))
+
+"""
+`x` normalised by `layer` as PyTorch normalises it with `threads` threads, and the mean and reciprocal standard deviation
+of each group of each image (groups × images), which the backward pass needs.
+"""
+function normalise(layer::GroupNorm, x::Array{Float32, 4}, threads::Int)
+	layer.channels_last && return channels_last_groupnorm(layer, x, threads)
 	width, height, channels, batch = size(x)
 	per = channels ÷ layer.groups
 	y = similar(x)
+	means = Matrix{Float32}(undef, layer.groups, batch)
+	rstds = Matrix{Float32}(undef, layer.groups, batch)
 	flat = vec(x)
 	block = width * height * per
 	Threads.@threads for (g, b) in collect(Iterators.product(1:layer.groups, 1:batch))
@@ -134,6 +142,7 @@ function (layer::GroupNorm)(x::Array{Float32, 4}; torch_threads::Int = 1)
 		mean, variance = torch_moments(view(flat, first + 1:first + block))
 		# PyTorch adds its epsilon, a double, in double precision
 		rstd = Float32(1 / sqrt(Float64(max(variance, 0f0)) + 1e-5))
+		means[g, b], rstds[g, b] = mean, rstd
 		for c in (g - 1) * per + 1:g * per
 			scale = rstd * layer.weight[c]
 			shift = fma(-scale, mean, layer.bias[c])
@@ -142,14 +151,15 @@ function (layer::GroupNorm)(x::Array{Float32, 4}; torch_threads::Int = 1)
 			end
 		end
 	end
-	y
+	y, means, rstds
 end
 
 """
 `x` normalised as PyTorch's GroupNormKernelImplChannelsLastInternal normalises a channels-last tensor of at least 1024
 pixels: the pixels split into one run for each of `threads` threads, each summing every channel's values and squares in
 single precision, the sums of the runs added in turn, and the variance taken as the mean of the squares less the square
-of the mean. (PyTorch sums smaller maps in another order; blla's maps are always larger.)
+of the mean (PyTorch sums smaller maps in another order; blla's maps are always larger); and the moments, as
+[`normalise`](@ref) gives them.
 """
 function channels_last_groupnorm(layer::GroupNorm, x::Array{Float32, 4}, threads::Int)
 	width, height, channels, batch = size(x)
@@ -173,6 +183,8 @@ function channels_last_groupnorm(layer::GroupNorm, x::Array{Float32, 4}, threads
 	end
 	s = 1f0 / Float32(per * pixels)
 	y = similar(x)
+	means = Matrix{Float32}(undef, layer.groups, batch)
+	rstds = Matrix{Float32}(undef, layer.groups, batch)
 	for b in 1:batch, g in 1:layer.groups
 		mean = 0f0
 		square = 0f0
@@ -183,6 +195,7 @@ function channels_last_groupnorm(layer::GroupNorm, x::Array{Float32, 4}, threads
 		mean *= s
 		variance = max(fma(square, s, -(mean * mean)), 0f0)
 		rstd = Float32(1 / sqrt(Float64(variance) + 1e-5))
+		means[g, b], rstds[g, b] = mean, rstd
 		for c in (g - 1) * per + 1:g * per
 			scale = rstd * layer.weight[c]
 			shift = fma(-scale, mean, layer.bias[c])
@@ -191,7 +204,7 @@ function channels_last_groupnorm(layer::GroupNorm, x::Array{Float32, 4}, threads
 			end
 		end
 	end
-	y
+	y, means, rstds
 end
 
 """

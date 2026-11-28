@@ -25,6 +25,12 @@ function layer_forward(layer::MaxPool, x::Array{Float32, 4}, len::Int, seed, k::
 	y, sequence_length(layer, x, y, len), (x, y, dims)
 end
 
+function layer_forward(layer::GroupNorm, x::Array{Float32, 4}, len::Int, seed, k::Int)
+	# a channels-last tensor's moments with one of PyTorch's threads, as in recognition
+	y, means, rstds = normalise(layer, x, 1)
+	y, len, (x, means, rstds)
+end
+
 function layer_forward(layer::Reshape, x::Array{Float32, 4}, len::Int, seed, k::Int)
 	y = layer(x)
 	y, sequence_length(layer, x, y, len), size(x)
@@ -66,6 +72,43 @@ function layer_backward!(grad::Convolution, layer::Convolution, saved, dy::Array
 	grad.weight .+= NNlib.∇conv_filter(x, dz, dims)
 	grad.bias .+= vec(sum(dz; dims = (1, 2, 4)))
 	first_layer ? nothing : NNlib.∇conv_data(dz, layer.weight, dims)
+end
+
+# PyTorch's backward pass of group normalisation (GroupNormBackwardKernelImpl): for each channel, the sums of dy x and dy
+# over the image give the gradients of its weight and bias; for each group, those sums weighted by the channels'
+# weights give the two terms that the mean and the variance add to the gradient of every value of the group. The sums
+# are in double precision.
+function layer_backward!(grad::GroupNorm, layer::GroupNorm, saved, dy::Array{Float32, 4}, first_layer::Bool)
+	x, means, rstds = saved
+	width, height, channels, batch = size(x)
+	per = channels ÷ layer.groups
+	n = width * height * per
+	dx = first_layer ? nothing : similar(x)
+	for b in 1:batch, g in 1:layer.groups
+		mean, rstd = Float64(means[g, b]), Float64(rstds[g, b])
+		ds, db = 0.0, 0.0
+		for c in (g - 1) * per + 1:g * per
+			sx, sd = 0.0, 0.0
+			@inbounds for j in 1:height, i in 1:width
+				sx += Float64(dy[i, j, c, b]) * x[i, j, c, b]
+				sd += dy[i, j, c, b]
+			end
+			grad.weight[c] += Float32((sx - sd * mean) * rstd)
+			grad.bias[c] += Float32(sd)
+			ds += sx * layer.weight[c]
+			db += sd * layer.weight[c]
+		end
+		first_layer && continue
+		c2 = (db * mean - ds) * rstd^3 / n
+		c3 = -c2 * mean - db * rstd / n
+		for c in (g - 1) * per + 1:g * per
+			c1 = rstd * layer.weight[c]
+			@inbounds for j in 1:height, i in 1:width
+				dx[i, j, c, b] = Float32(c1 * dy[i, j, c, b] + c2 * x[i, j, c, b] + c3)
+			end
+		end
+	end
+	dx
 end
 
 layer_backward!(grad::Dropout, layer::Dropout, mask, dy::Array{Float32, 4}, first_layer::Bool) =
@@ -110,9 +153,11 @@ end
 """
 The CTC loss of the line `x` of `len` columns (padded) with the labels `target`, in training with the dropout of
 `seed`, and its gradient with respect to `layers`, in the form of `layers`, by the backward pass of each layer, written
-by hand: one pass forward and one back, with no automatic differentiation.
+by hand: one pass forward and one back, with no automatic differentiation. The pass back stops at the
+`first_trained`-th layer, the gradients of the layers before it left at zero.
 """
-function backpropagation(layers::Tuple, x::Array{Float32, 4}, len::Int, seed, target::AbstractVector{Int})
+function backpropagation(layers::Tuple, x::Array{Float32, 4}, len::Int, seed, target::AbstractVector{Int},
+		first_trained::Int = 1)
 	saved = Vector{Any}(undef, length(layers))
 	y = x
 	for (k, layer) in enumerate(layers)
@@ -122,8 +167,8 @@ function backpropagation(layers::Tuple, x::Array{Float32, 4}, len::Int, seed, ta
 	dy = zeros(Float32, size(y))
 	dy[1:len, 1, :, 1] = permutedims(weights)
 	grads = Enzyme.make_zero(layers)
-	for k in reverse(eachindex(saved))
-		dy = layer_backward!(grads[k], layers[k], saved[k], dy, k == 1)
+	for k in length(saved):-1:first_trained
+		dy = layer_backward!(grads[k], layers[k], saved[k], dy, k == first_trained)
 	end
 	loss, grads
 end

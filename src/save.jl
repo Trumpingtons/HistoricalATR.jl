@@ -97,6 +97,14 @@ function layer_params(kind::Symbol, params::Bytes, layer)
 				nothing
 			end
 		end
+	elseif kind === :custom && layer isa GroupNorm
+		# the weight and the bias, the custom layer's two weights, in that order
+		k = 0
+		return rewrite(params) do g
+			g.number == 20 || return nothing
+			k += 1
+			weight_params(g, k == 1 ? layer.weight : layer.bias)
+		end
 	end
 	nothing
 end

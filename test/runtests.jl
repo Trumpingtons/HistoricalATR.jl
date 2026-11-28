@@ -27,6 +27,8 @@ function torch_order(layers)
 	for g in layers
 		if g isa HistoricalATR.Convolution
 			push!(out, (i -> g.weight[i[4] + 1, i[3] + 1, i[2] + 1, i[1] + 1], 1), (i -> g.bias[i[1] + 1], 1))
+		elseif g isa HistoricalATR.GroupNorm
+			push!(out, (i -> g.weight[i[1] + 1], 1), (i -> g.bias[i[1] + 1], 1))
 		elseif g isa HistoricalATR.BidirectionalLSTM
 			for d in (g.forward, g.backward)
 				push!(out, (i -> d.input[i[1] + 1, i[2] + 1], 1), (i -> d.recurrent[i[1] + 1, i[2] + 1], 1), (i -> d.bias[i[1] + 1], 2))
@@ -48,8 +50,7 @@ from PyTorch's: of the sampled values of each gradient, in PyTorch's order of pa
 here, with the gradient of each), relative to its largest value. It is rounding, some millionths, up to a few hundred
 thousandths in the first convolution, which sums over every pixel of the lines.
 """
-function against_pytorch(model, lines, texts, backend)
-	case = FIXTURES["gradient"]
+function against_pytorch(model, lines, texts, backend, case = FIXTURES["gradient"])
 	loss, gradients = ctc_gradient(model, lines, texts; backend)
 	at = [f for (f, copies) in torch_order(gradients) for _ in 1:copies]
 	difference(f, p) = maximum(abs(f(Int.(i)) - v) for (i, v) in zip(p["indices"], p["values"])) / maximum(abs, p["values"])
@@ -136,7 +137,7 @@ end
 		before = deepcopy(model.layers)
 		layers = Tuple(model.layers)
 		weights = HistoricalATR.weights(layers)
-		optimizer = HistoricalATR.Optimiser(weights, 1e-3, 0.01)
+		optimizer = HistoricalATR.Optimiser(HistoricalATR.Optimisers.AdamW(1e-3, (0.9, 0.999), 0.01), weights)
 		norms = map(lines, texts) do line, text
 			_, gradient = HistoricalATR.batch_gradient(layers, HistoricalATR.padded_lines([line]), [size(line, 2)],
 				[HistoricalATR.encode(model, text)], [nothing])
@@ -157,6 +158,23 @@ end
 			maximum(abs(after(Int.(i)) - start(Int.(i)) - c) for (i, c) in zip(indices, changes)) / maximum(abs, changes)
 		end
 		@test j == length(expected) + 1 && maximum(differences) < 1e-3
+	end
+
+	@testset "a network with group normalisation: its gradient as PyTorch computes it, and saved with its weights changed" begin
+		# a small network that Kraken built and saved, with a group normalisation after each convolution
+		case = FIXTURES["groupnorm"]
+		model = load_model(joinpath(DATA, case["model"]))
+		lines, texts = drawn_lines(model, read_image(joinpath(DATA, FIXTURES["page"])))
+		loss, difference = against_pytorch(model, lines, texts, NoAutoDiff(), case["gradient"])
+		@test isapprox(loss, case["gradient"]["loss"]; rtol = 1e-5) && difference < 1e-4
+		mktempdir() do dir
+			changed = deepcopy(model)
+			for layer in changed.layers
+				layer isa HistoricalATR.GroupNorm && (layer.weight .*= 2f0; layer.bias .+= 0.1f0)
+			end
+			saved = load_model(save_model(joinpath(dir, "changed.mlmodel"), changed))
+			@test [w for (w, _) in HistoricalATR.weights(saved.layers)] == [w for (w, _) in HistoricalATR.weights(changed.layers)]
+		end
 	end
 
 	@testset "a model saved as it was read, and saved with labels added and its weights changed" begin

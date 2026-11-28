@@ -49,6 +49,7 @@ include("outlines.jl")
 include("regions.jl")
 include("gradient.jl")
 include("backward.jl")
+include("augment.jl")
 include("training.jl")
 include("save.jl")
 
