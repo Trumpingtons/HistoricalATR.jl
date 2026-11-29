@@ -137,6 +137,41 @@ back to the page, and \fn{segment} draws from them what Kraken's \texttt{blla.se
   \texttt{kraken -{}-threads 1}).
 \end{itemize}
 
+\nmsub{What is Kraken's and what is Julia's}
+blla comes from Kraken; everything that runs it in HistoricalATR is Julia, apart from one library of geometry and the
+general libraries that read images and files.
+\begin{itemize}
+\item \textbf{The model.} blla is a trained neural network. Its file, \texttt{blla.mlmodel} (5 MB), holds the network's
+  weights and the description of its layers in Kraken's VGSL notation, in Apple's Core ML format: it is data, not a
+  program, and is written in no programming language. It was trained with Kraken, on PyTorch, in Python, and Kraken
+  publishes it under the Apache 2.0 licence in its repository on GitHub. \fn{load\_segmenter(:blla)} downloads the file
+  of Kraken's release 7.2 the first time, checks it against its SHA-256 checksum and keeps it in the package's scratch
+  space in the Julia depot; the Core ML file is read by the package's own reader of the protobuf format, and a
+  segmentation model saved as safetensors is read as well.
+\item \textbf{Running the network.} From the page image to the network's four maps, every step is computed in Julia.
+  The page is scaled to 1,800 pixels high by Pillow's Lanczos filter, ported to Julia (\texttt{pillow.jl}). The
+  convolutions and max pooling are NNlib.jl's; the group normalisations and the bidirectional LSTM layers are written
+  in the package (\texttt{network.jl}), each LSTM's recurrent product by hand. The outputs are scaled back to the page
+  as PyTorch's nearest interpolation scales them and put through a sigmoid (\texttt{segmenter.jl}). Neither Python nor
+  PyTorch is needed or called.
+\item \textbf{From the maps to the lines.} In Kraken this is Python code (\texttt{kraken/lib/segmentation.py} and
+  \texttt{kraken/lib/vgsl/spred.py}) that relies on NumPy, on SciPy's image filters, on scikit-image's ridge filter,
+  skeletons, paths of least cost and drawing, on Pillow and on Shapely. In HistoricalATR it is ported to Julia:
+  \texttt{baselines.jl} (Kraken's \texttt{vectorize\_lines}), \texttt{outlines.jl}
+  (\texttt{calculate\_polygonal\_environment}), \texttt{regions.jl} (\texttt{vectorize\_regions}, the reading order
+  and the sequence of \texttt{blla.segment}) and \texttt{filters.jl} (the filters of SciPy and scikit-image, computed as
+  their C code computes them). \fn{segment} calls them in Kraken's order.
+\item \textbf{What is not Julia.} The geometry of the outlines and regions, its unions, buffers, offset curves,
+  intersections and STR tree, goes through LibGEOS.jl to GEOS, a library written in C++, the same library that
+  Kraken's Shapely calls. Its results depend on its version: with GEOS 3.13.1, the version Shapely 2.1 is built with,
+  the outlines and regions are Kraken's to the pixel; HistoricalATR takes the GEOS of the Julia environment it is
+  installed in (see \emph{What the check does not cover}). As in Kraken, a few general libraries below the package are
+  written in C: the page images are decoded by libjpeg-turbo and libpng (through ImageIO.jl), ALTO and PAGE files are
+  read by libxml2 (through EzXML.jl), and the larger matrix products, those of the convolutions and of the LSTM layers'
+  inputs, go to OpenBLAS, Julia's library of linear algebra, as Kraken's images go through Pillow's C code and its
+  products through PyTorch's.
+\end{itemize}
+
 \nmsection{Recognition}
 \begin{itemize}
 \item \textbf{Line images.} A straight baseline is rotated level and a bent one warped piecewise, the outside of the
