@@ -212,7 +212,28 @@ VGSL & Layer & Size after it \\ \midrule
 \texttt{Do0.1,2}, \texttt{Do} & Dropout, in fine-tuning only: whole channels with probability 0.1 after the convolutions and between the LSTM layers, single values with probability 0.5 after the last & unchanged \\
 \end{valuetable}
 
-\fn{load\_model} builds the network from the description in the file, so that a Kraken model with other layers is
+\textbf{The alphabet.} The network does not output letters: for each column of the line image it outputs the
+probabilities of 252 numbered labels, and the codec, the model's alphabet, says which character each label stands
+for. Label 0 is the blank, no character at that column; labels 1 to 251 are CATMuS Medieval's 251 characters, among
+them label 57 for \emph{a} and label 228 for \emph{p} with a stroke through its descender (U+A751), the abbreviation
+of \emph{per}. They are:
+\begin{itemize}
+\item the 52 Latin letters, A to Z and a to z;
+\item 101 other letters: the medieval letters long s, thorn, eth, wynn, ash and l with a stroke; the letters of
+  abbreviation of \emph{per}, \emph{pro}, \emph{que}, \emph{con} and \emph{us}; superscript letters such as a, e and
+  o; and the Greek capital and small letters;
+\item 40 combining marks, written over or through the letter before them: the tilde and macron of abbreviations,
+  letters written above a letter, accents and strokes, so that an abbreviation is read as it is written, each mark a
+  character of its own (NFD);
+\item 13 digits, 0 to 9 and a few superscript digits;
+\item 45 signs of punctuation and others, among them the full stop, comma, semicolon and colon, the pilcrow, the
+  Tironian \emph{et} (U+204A), the dagger, the hedera and several kinds of space.
+\end{itemize}
+The model writes only these 251 characters: one it lacks is read only once the model is fine-tuned with a wider
+alphabet (\texttt{resize = :union}).
+
+The file is thus the blueprint of the network, its layers; the numbers that fill it, its weights; and the key to its
+output, its alphabet. HistoricalATR reads all three: \fn{load\_model} builds the network from the description in the file, so that a Kraken model with other layers is
 read in the same way; the network is not written into the package. Each layer computes as Kraken computes it with
 PyTorch. The convolutions, max-poolings and activations are those of NNlib.jl, the library of neural-network functions
 on which Flux.jl and Lux.jl are built; neither framework is used. The reshape, the dropout and the output layer are
