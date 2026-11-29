@@ -439,6 +439,9 @@ Task 1, as the competition publishes Kraken's & 9.30\% & 32.24\% \\
 \item \textbf{Other processors.} The images and outlines follow the arithmetic of Pillow, NumPy and GEOS as compiled
   for Apple silicon. Kraken on a machine whose Pillow does not fuse products and sums can differ from HistoricalATR by
   one grey level at a few pixels on an outline's edge.
+\item \textbf{Other versions of GEOS.} The outlines and regions were compared with GEOS 3.13.1, the version Shapely 2.1
+  is built with. HistoricalATR.jl takes the GEOS of the Julia environment it is installed in. With GEOS 3.15.0, on the
+  same 91 pages, the lines and baselines are Kraken's, but only 2 of the 6,924 outlines and the regions of only 10 of the 91 pages.
 \item \textbf{Other models.} Recognition was compared with CATMuS Medieval and segmentation with blla. The gradient
   of group normalisation was compared on a small network that Kraken built, not on a trained model with it.
 \item \textbf{Whole trainings.} The gradient and two steps of AdamW were compared with PyTorch, not a whole training:
