@@ -31,6 +31,7 @@ export AbstractRecognizer, AbstractSegmenter, KrakenRecognizer, KrakenSegmenter
 export Character, load_model, probabilities, decode, transcription, cut_line, prepare_line
 export TextLine, Page, Prediction, read_page, read_image, recognize, write_predictions, model_path
 export load_segmenter, Segmentation, Region, segment, write_alto, write_page_xml
+export AlignedLine, align_text, write_texts, PRINT_EQUIVALENTS
 export ctc_loss, ctc_gradient, fine_tune, save_model
 # the gradient of fine_tune and ctc_gradient (`backend`), from ADTypes: HistoricalATR's own backward pass or an
 # automatic differentiation
@@ -50,6 +51,7 @@ include("lines.jl")
 include("xml.jl")
 include("bidi.jl")
 include("recognize.jl")
+include("alignment.jl")
 include("baselines.jl")
 include("outlines.jl")
 include("regions.jl")

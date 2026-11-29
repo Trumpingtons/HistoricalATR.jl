@@ -3,12 +3,13 @@
 Automated text recognition of historical documents in Julia, with the models of [Kraken](https://kraken.re), without
 Python. HistoricalATR does what Kraken 7.2 does:
 
-- **Segmentation:** with blla, it finds the text lines and regions of a page image and writes them to an ALTO or PAGE
+- **Segmentation:** with blla, it finds a page image's text lines and regions and writes them to an ALTO or PAGE
   file.
-- **Recognition:** with a model such as CATMuS Medieval, read from either of Kraken's formats, it reads the text
-  of each line.
+- **Recognition:** with a Kraken model, such as CATMuS Medieval for manuscripts or CATMuS-Print for printed
+  books, it reads each line's text.
+- **Ground truth:** it cuts a transcription without line breaks into a page's lines, for its ALTO or PAGE file.
 - **Fine-tuning:** it trains a recognition model further on transcribed pages, as `ketos train -i` does, and saves it
-  as a `.safetensors` or `.mlmodel` file that Kraken reads.
+  for Kraken.
 
 ## Installation
 
@@ -27,21 +28,23 @@ image = read_image("folio_12r.jpg")
 s = segment(segmenter, image; path = "folio_12r.jpg")
 write_alto("folio_12r.alto.xml", s)
 
-model = load_model(:catmus_medieval)         # downloaded from Zenodo the first time, then kept
+model = load_model(:catmus_medieval)
 for p in recognize(model, image, s.lines)
     println(p.id, ": ", p.text)
 end
 
-tuned, report = fine_tune(model, ["folio_1r.xml", "folio_1v.xml"]; validation = ["folio_2r.xml"])
+aligned = align_text(model, image, s.lines, read("folio_12r.txt", String))
+write_texts("folio_12r.alto.xml", "folio_12r.gt.xml", aligned)
+
+tuned, report = fine_tune(model, ["folio_12r.gt.xml", "folio_1v.xml"]; validation = ["folio_2r.xml"])
 save_model("my_model.mlmodel", tuned)
 ```
 
-Start Julia with `-t auto` to read and train on every core.
+Start Julia with `-t auto` to use every core.
 
 ## Documentation
 
-The [vignette](vignette/HistoricalATR.tex) describes each function, the options of fine-tuning and how each step was
-checked against Kraken 7.2 and PyTorch.
+The [vignette](vignette/HistoricalATR.tex) describes each function and its checks against Kraken 7.2 and PyTorch.
 
 ## Licence
 

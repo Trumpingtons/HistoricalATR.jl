@@ -1,6 +1,7 @@
 # HistoricalATR's tests, against values computed by Pillow 13 and Kraken 7.2 with CATMuS Medieval and blla (test/data,
 # made by fixtures.py from the Kraken reference): polygon masks, Lanczos scaling, ALTO and PAGE reading, the lines of a
-# small drawn page as Kraken cuts, prepares and reads them, the CTC loss of Kraken's training on those lines, its
+# small drawn page as Kraken cuts, prepares and reads them, a transcription cut into those lines and written into ALTO
+# and PAGE files, the CTC loss of Kraken's training on those lines, its
 # gradient and two steps of AdamW, a model saved as it was read and saved changed, blla's network on that page, and the
 # lines and regions Kraken finds on drawn maps, which stand in for the network's, with their ALTO and PAGE files. The
 # models are downloaded the first time, CATMuS Medieval from Zenodo and blla from Kraken's repository. The gradient is
@@ -109,6 +110,29 @@ end
 		end
 		lines = [TextLine(l["id"], points(l["baseline"]), points(l["boundary"]), "") for l in FIXTURES["lines"]]
 		@test [p.text for p in recognize(model, page, lines)] == [l["text"] for l in FIXTURES["lines"]]
+	end
+
+	@testset "a transcription without line breaks cut into the lines, and written into ALTO and PAGE files" begin
+		# CATMuS Medieval reads the two drawn lines "in principio oral" and "Uorbum et dsus": 3 edits in 17 and 14 characters
+		model = load_model(:catmus_medieval)
+		page = read_image(joinpath(DATA, FIXTURES["page"]))
+		lines = [TextLine(l["id"], points(l["baseline"]), points(l["boundary"]), "") for l in FIXTURES["lines"]]
+		summary(aligned) = [(l.id, l.text, l.ground_truth, l.status) for l in aligned]
+		@test summary(align_text(model, page, lines, "In principio erat verbum et deus"; max_cer = 0.25)) ==
+			[("straight", "In principio erat", "In principio erat", :kept), ("bent", "verbum et deus", "verbum et deus", :kept)]
+		@test summary(align_text(model, page, lines, "In principio erat verbum et deus")) ==
+			[("straight", "In principio erat", "", :above_max_cer), ("bent", "verbum et deus", "", :above_max_cer)]
+		@test summary(align_text(model, page, lines, "In principio erat verbum ⁽et⁾ deus"; max_cer = 0.25, exclude = r"[⁽⁾]")) ==
+			[("straight", "In principio erat", "In principio erat", :kept), ("bent", "verbum ⁽et⁾ deus", "", :excluded)]
+		@test HistoricalATR.restore_characters("Arcus aequales AEB aer", "Arcus æquales ÆB aer", "æÆ", PRINT_EQUIVALENTS) ==
+			("Arcus æquales ÆB aer", 2, 1)
+
+		texts = Dict("l1" => "In principio erat", "l2" => "verbum et deus")
+		folder = mktempdir()
+		written = Dict(name => [(l.id, l.text) for l in read_page(write_texts(joinpath(DATA, name), joinpath(folder, name),
+			texts; image = joinpath(DATA, "page.png"))).lines] for name in ("page.alto.xml", "page.page.xml"))
+		@test written == Dict("page.alto.xml" => [("l1", "In principio erat"), ("l2", "verbum et deus"), ("l4", "no polygon")],
+			"page.page.xml" => [("l1", "In principio erat"), ("l2", "verbum et deus")])
 	end
 
 	@testset "the CTC loss of Kraken's training on those lines and its gradient as PyTorch computes them" begin

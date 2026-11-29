@@ -39,6 +39,10 @@
 \newcolumntype{L}{>{\raggedright\arraybackslash}X}
 \newcolumntype{P}[1]{>{\raggedright\arraybackslash}p{#1}}
 
+% characters of early printed books that Source Sans does not have
+\newfontfamily\junicode{Junicode}
+\newcommand{\early}[1]{{\junicode #1}}
+
 \begin{document}
 \emergencystretch=3em
 
@@ -87,6 +91,7 @@ Lines & \fn{segment}, \fn{write\_alto}, \fn{write\_page\_xml} & The text lines a
 Page file & \fn{read\_page}, \fn{read\_image} & The image and text lines of an ALTO or PAGE file, each with its baseline, outline and transcription, as Kraken's \texttt{XMLPage} reads them \\
 Line image & \fn{cut\_line}, \fn{prepare\_line} & Each line cut out along its outline, straightened along its baseline, in grey, scaled to the model's height and padded, as the network's input \\
 Text & \fn{probabilities}, \fn{decode}, \fn{recognize}, \fn{write\_predictions} & The network's probability of each label at each column, the greedy CTC decoding, the text of every line of a page, read on Julia's threads, and a JSON file of the lines and the text read \\
+Ground truth & \fn{align\_text}, \fn{write\_texts} & A transcription of a page without its line breaks, such as an edition's or a keyboarded text, cut into the page's lines by aligning it with a model's readings, and the lines' texts written into the page's ALTO or PAGE file \\
 Loss & \fn{ctc\_loss}, \fn{ctc\_gradient} & The CTC loss of Kraken's training on a batch of prepared lines and their transcriptions, and its gradient with respect to every weight of the network \\
 Training & \fn{fine\_tune}, \fn{save\_model} & The model trained further on transcribed pages, as \texttt{ketos train -i} trains it, with a report of its epochs, and saved as a Kraken model file, safetensors or Core ML \\
 \end{valuetable}
@@ -265,6 +270,35 @@ network reads with the transcriptions in display order. A line of a left-to-righ
 orders, except that the algorithm leaves out the characters of class BN, such as a soft hyphen or a zero-width joiner,
 as Kraken's does. The port was not checked against Kraken's on right-to-left lines. \fn{segment} takes Kraken's \texttt{text\_direction = "horizontal-rl"}, which orders the lines and regions of
 a page written from right to left from its right.
+
+\nmsection{Ground truth from a transcription}
+A page is often transcribed already, in an edition or a keyboarded text, but without its line breaks. \fn{align\_text}
+cuts such a transcription into the page's lines, for \fn{fine\_tune}:
+\begin{itemize}
+\item \textbf{Alignment.} The lines are read by a model and the readings joined in reading order, a line ending in a
+  hyphen glued to the next and the others joined with a space. The joined readings are aligned with the transcription
+  by edit distance, and the transcription is cut where the joins between the lines fall, at a space or after a
+  hyphen; of two alignments with as many edits, the one that cuts at the edge of a word is taken.
+\item \textbf{Equivalents.} For the alignment only, the characters the model writes are put in the transcription's
+  forms: by default (\fn{PRINT\_EQUIVALENTS}), long s as s, æ as ae, œ as oe, \early{ꝗ} as q;, \early{⁊} as \& and \early{ꝫ} as ;, as most
+  transcriptions of early printed books write them. The characters of \texttt{restore}, \texttt{"æÆ"} say, are put back
+  in a line's ground truth where the model reads them and the transcription writes their equivalent.
+\item \textbf{Lines left out.} A line gets no ground truth, which \fn{fine\_tune} skips, when the model reads nothing
+  in it, when the transcription does not have it (a running head, a catchword, a signature, a letter of a diagram),
+  when its text matches the regular expression \texttt{exclude} (a mark of the transcription the page does not print),
+  when it starts or ends inside a word, or when its text differs from its reading by more than \texttt{max\_cer} of
+  its characters, 15\% by default.
+\end{itemize}
+Each line comes back as an \fn{AlignedLine}, with its reading, its text, its ground truth, its status (\fn{:kept} or
+why it is left out) and its character error rate. \fn{write\_texts} writes the ground truths into the page's ALTO or
+PAGE file, keeping the rest of it: one \texttt{String} for each line of an ALTO file, the line's own
+\texttt{TextEquiv} in a PAGE file.
+{\small\begin{verbatim}
+page = read_page("p024.alto.xml")
+aligned = align_text(model, page, read("p024.txt", String); restore = "æÆ")
+write_texts("p024.alto.xml", "p024.gt.xml", aligned)
+\end{verbatim}
+}
 
 \nmsection{Fine-tuning}
 \fn{fine\_tune} trains a recognition model further on the lines of transcribed ALTO or PAGE files, as Kraken 7.2's
@@ -568,12 +602,10 @@ texts with NFKD, which turns ſ into s. On the page of mathematics, blla cuts st
 fragments, and every model is near 30\%.
 
 \nmsub{Ground truth and fine-tuning}
-TCP's text of a page was cut into the page's lines by aligning it, by edit distance, with CATMuS-Print's readings
-joined in reading order, cut where the joins between lines fall. A line was left without text, which
-\fn{fine\_tune} skips, when TCP does not have it (a running head, a catchword, a lettered point), when its text
-differs from its reading by more than 15\% of its characters, when it is cut inside a word, or when its text has a
-superscript or TCP's mark of a punctuation mark it could not make out; where the model reads æ and TCP writes ae, the
-line's text takes æ. Twenty pages were split before any result: 14 for training (427 lines, 25,148 characters), 3 for
+TCP's text of each page was cut into the page's lines by \fn{align\_text}, with CATMuS-Print's readings, the
+default equivalents and \texttt{restore = "æÆ"}, and written into its ALTO file by \fn{write\_texts}. With
+\texttt{exclude}, the lines were left out whose text has a superscript, which TCP puts in the line, or TCP's mark of a
+punctuation mark it could not make out. Twenty pages were split before any result: 14 for training (427 lines, 25,148 characters), 3 for
 validation (94 lines) and 3 held out (pages 9, 306 and 478), with the diagram of page 37 and the mathematics of page
 141 for measuring only. \fn{fine\_tune} trained CATMuS-Print with batches of 8 lines, AdamW at a learning rate of
 0.001, early stopping after 10 epochs without a better one and new characters added (\texttt{resize = :union}), on 8
