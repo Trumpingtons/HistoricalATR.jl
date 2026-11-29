@@ -94,6 +94,7 @@ Text & \fn{probabilities}, \fn{decode}, \fn{recognize}, \fn{write\_predictions} 
 Ground truth & \fn{align\_text}, \fn{write\_texts} & A transcription of a page without its line breaks, such as an edition's or a keyboarded text, cut into the page's lines by aligning it with a model's readings, and the lines' texts written into the page's ALTO or PAGE file \\
 Loss & \fn{ctc\_loss}, \fn{ctc\_gradient} & The CTC loss of Kraken's training on a batch of prepared lines and their transcriptions, and its gradient with respect to every weight of the network \\
 Training & \fn{fine\_tune}, \fn{save\_model} & The model trained further on transcribed pages, as \texttt{ketos train -i} trains it, with a report of its epochs, and saved as a Kraken model file, safetensors or Core ML \\
+Description & \fn{write\_model\_summary} & A JSON description of a recognition or segmentation model for a reader that does not run Julia: its layers, each with what it computes, its weights and the shape of its output, and its alphabet or the kinds of object it finds \\
 \end{valuetable}
 
 \nmsub{Use}

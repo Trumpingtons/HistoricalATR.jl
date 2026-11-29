@@ -1,6 +1,6 @@
-# A description of a recognition model, its layers and its alphabet, for a reader that does not run Julia: the layers in
-# their order, each with what it computes, its number of weights and the shape of what it gives, and every label of its
-# output with its text, its code points and its Unicode category.
+# A description of a Kraken model, for a reader that does not run Julia: its layers in their order, each with what it
+# computes, its number of weights and the shape of what it gives; for a recognition model every label of its output with
+# its text, its code points and its Unicode category, for a segmentation model every kind of object it finds.
 
 """
 	write_model_summary(path, model; name = "") -> path
@@ -24,21 +24,59 @@ function write_model_summary(path::AbstractString, model::KrakenRecognizer; name
 	path
 end
 
+"""
+	write_model_summary(path, segmenter; name = "") -> path
+
+Write to `path` a JSON description of the segmentation model `segmenter`, as for a recognition model, with `classes` in
+place of the alphabet: every kind of object the model finds, with the channel of the network's output that maps it and
+its group, `aux` (the starts and ends of the lines), `baselines` (a kind of line) or `regions` (a kind of region); and
+whether its lines are toplines and the regions that bound the outlines of the lines. Its layers are run on a page of
+the height it scales pages to, so the height of each layer's output is that of the page scaled, divided as the layers
+divide it.
+
+```julia
+segmenter = load_segmenter(:blla)
+write_model_summary("blla.model.json", segmenter; name = "blla")
+```
+"""
+function write_model_summary(path::AbstractString, model::KrakenSegmenter; name::AbstractString = "")
+	write(path, JSON.json(model_summary(model, name)))
+	path
+end
+
 """The description of `model` that `write_model_summary` writes, as a dictionary."""
 function model_summary(model::KrakenRecognizer, name::AbstractString)
-	# The layers are run on an empty line, wide enough that the poolings divide its width exactly, for their shapes
-	width = 512
-	x = zeros(Float32, width, model.height, model.channels, 1)
+	layers = layers_summary(model.layers, model.height, model.channels, 512)
+	labels = [label_summary(index - 1, text) for (index, text) in enumerate(model.codec)]
+	Dict("name" => name, "model_type" => "recognition", "vgsl" => model.vgsl,
+		"input" => Dict("height" => model.height, "channels" => model.channels),
+		"layers" => layers, "weights" => sum(layer -> layer["weights"], layers; init = 0), "labels" => labels)
+end
+
+function model_summary(model::KrakenSegmenter, name::AbstractString)
+	layers = layers_summary(model.layers, model.height, model.channels, 64)
+	classes = [Dict("group" => group, "name" => class, "channel" => channel)
+		for group in ("aux", "baselines", "regions") if haskey(model.class_mapping, group)
+		for (class, channel) in model.class_mapping[group]]
+	sort!(classes; by = class -> class["channel"])
+	Dict("name" => name, "model_type" => "segmentation", "vgsl" => model.vgsl,
+		"input" => Dict("height" => model.height, "channels" => model.channels),
+		"layers" => layers, "weights" => sum(layer -> layer["weights"], layers; init = 0), "classes" => classes,
+		"topline" => model.topline, "bounding_regions" => model.bounding_regions)
+end
+
+# The layers of a network that reads images `height` high in `channels` channels, run on an empty image `width` wide
+# (wide enough that the poolings and strides divide it exactly) for the shapes of their outputs
+function layers_summary(network::AbstractVector, height::Int, channels::Int, width::Int)
+	x = zeros(Float32, width, height, channels, 1)
 	layers = Dict{String, Any}[]
-	for layer in model.layers
+	for layer in network
 		x = layer(x)
 		description = layer_summary(layer)
 		description["output"] = Dict("height" => size(x, 2), "channels" => size(x, 3), "width_divisor" => max(1, round(Int, width / size(x, 1))))
 		push!(layers, description)
 	end
-	labels = [label_summary(index - 1, text) for (index, text) in enumerate(model.codec)]
-	Dict("name" => name, "vgsl" => model.vgsl, "input" => Dict("height" => model.height, "channels" => model.channels),
-		"layers" => layers, "weights" => sum(layer -> layer["weights"], layers; init = 0), "labels" => labels)
+	layers
 end
 
 # What each kind of layer computes, and its number of weights; NNlib's (width, height) read as (height, width)
