@@ -19,6 +19,7 @@ with Kraken's copyright, Copyright 2015–2026 Benjamin Kiessling. Kraken 7.2 ha
 | `src/outlines.jl` | `kraken/lib/segmentation.py` |
 | `src/recognize.jl` | `kraken/rpred.py` |
 | `src/regions.jl` | `kraken/lib/segmentation.py`, `kraken/lib/vgsl/spred.py`, `kraken/serialization.py` |
+| `src/safetensors.jl` | `kraken/models/loaders.py`, `kraken/models/writers.py`, `kraken/lib/vgsl/model.py` |
 | `src/segmenter.jl` | `kraken/lib/vgsl/spred.py` |
 | `src/training.jl` | `kraken/train/vgsl.py`, `kraken/lib/codec.py`, `kraken/lib/dataset/recognition.py` |
 | `src/xml.jl` | `kraken/lib/xml` |

@@ -157,6 +157,20 @@ function normalise(layer::GroupNorm, x::Array{Float32, 4}, threads::Int)
 end
 
 """
+`x`, a line of `len` columns padded to the width of its batch, normalised by `layer` as Kraken's GroupNorm normalises it
+in training (kraken/lib/vgsl/layers.py): over the line's own columns only (`len`, between 1 and the width), the
+padding columns set to 0, as [`normalise`](@ref) normalises a tensor, with its moments.
+"""
+function line_normalise(layer::GroupNorm, x::Array{Float32, 4}, len::Int, threads::Int)
+	l = clamp(len, 1, size(x, 1))
+	l == size(x, 1) && return normalise(layer, x, threads)
+	y = zeros(Float32, size(x))
+	own, means, rstds = normalise(layer, x[1:l, :, :, :], threads)
+	y[1:l, :, :, :] = own
+	y, means, rstds
+end
+
+"""
 `x` normalised as PyTorch's GroupNormKernelImplChannelsLastInternal normalises a channels-last tensor of at least 1024
 pixels: the pixels split into one run for each of `threads` threads, each summing every channel's values and squares in
 single precision, the sums of the runs added in turn, and the variance taken as the mean of the squares less the square

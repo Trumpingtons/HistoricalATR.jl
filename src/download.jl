@@ -44,14 +44,14 @@ function model_path(name::Symbol)
 end
 
 """
-	load_model(name::Symbol) -> Recognizer
+	load_model(name::Symbol) -> KrakenRecognizer
 
 The published model `name` (`:catmus_medieval`), downloaded the first time.
 """
 load_model(name::Symbol) = load_model(model_path(name))
 
 """
-	load_segmenter(name::Symbol) -> Segmenter
+	load_segmenter(name::Symbol) -> KrakenSegmenter
 
 The published segmentation model `name` (`:blla`, Kraken's default), downloaded the first time.
 """

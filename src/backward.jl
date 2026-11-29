@@ -27,9 +27,10 @@ function layer_forward(layer::MaxPool, x::Array{Float32, 4}, len::Int, seed, k::
 end
 
 function layer_forward(layer::GroupNorm, x::Array{Float32, 4}, len::Int, seed, k::Int)
-	# a channels-last tensor's moments with one of PyTorch's threads, as in recognition
-	y, means, rstds = normalise(layer, x, 1)
-	y, len, (x, means, rstds)
+	# over the line's own columns, as Kraken's GroupNorm in training; a channels-last tensor's moments with one of
+	# PyTorch's threads, as in recognition
+	y, means, rstds = line_normalise(layer, x, len, 1)
+	y, len, (x, means, rstds, clamp(len, 1, size(x, 1)))
 end
 
 function layer_forward(layer::Reshape, x::Array{Float32, 4}, len::Int, seed, k::Int)
@@ -80,11 +81,12 @@ end
 # weights give the two terms that the mean and the variance add to the gradient of every value of the group. The sums
 # are in double precision.
 function layer_backward!(grad::GroupNorm, layer::GroupNorm, saved, dy::Array{Float32, 4}, first_layer::Bool)
-	x, means, rstds = saved
-	width, height, channels, batch = size(x)
+	# the line's own columns, `width` of them; the padding was set to 0, so its gradient is 0
+	x, means, rstds, width = saved
+	_, height, channels, batch = size(x)
 	per = channels ÷ layer.groups
 	n = width * height * per
-	dx = first_layer ? nothing : similar(x)
+	dx = first_layer ? nothing : zeros(Float32, size(x))
 	for b in 1:batch, g in 1:layer.groups
 		mean, rstd = Float64(means[g, b]), Float64(rstds[g, b])
 		ds, db = 0.0, 0.0

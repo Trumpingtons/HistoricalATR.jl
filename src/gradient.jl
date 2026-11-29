@@ -14,8 +14,8 @@ The labels of `text` in the codec of `model`, as Kraken's codec encodes a traini
 text of the codec of more than one character that starts there, else the character alone. A character the codec does
 not have is an error.
 """
-function encode(model::Recognizer, text::AbstractString)
-	labels = Dict(code => label - 1 for (label, code) in enumerate(model.codec) if !isempty(code))
+function encode(model::AbstractRecognizer, text::AbstractString)
+	labels = Dict(code => label - 1 for (label, code) in enumerate(HistoricalATR.labels(model)) if !isempty(code))
 	longer = sort([code for code in keys(labels) if length(code) > 1]; by = length, rev = true)
 	out = Int[]
 	i = firstindex(text)
@@ -329,6 +329,9 @@ function training_layer(layer::BidirectionalLSTM, x::Array{Float32, 4}, len::Int
 	training_lstm(layer, len < size(x, 1) ? x[1:len, :, :, :] : x), len
 end
 
+# Kraken's GroupNorm normalises a line of a batch over its own columns, its padding set to 0
+training_layer(layer::GroupNorm, x::Array{Float32, 4}, len::Int, seed, k::Int) = first(line_normalise(layer, x, len, 1)), len
+
 function training_layer(layer, x::Array{Float32, 4}, len::Int, seed, k::Int)
 	y = layer(x)
 	y, sequence_length(layer, x, y, len)
@@ -384,7 +387,7 @@ function add!(a, b)
 	a
 end
 
-function check_batch(model::Recognizer, lines, texts)
+function check_batch(model::AbstractRecognizer, lines, texts)
 	length(lines) == length(texts) || throw(ArgumentError("$(length(lines)) lines for $(length(texts)) texts"))
 	isempty(lines) && throw(ArgumentError("No lines to compute the loss on."))
 end
@@ -402,13 +405,13 @@ end
 	ctc_loss(model, lines, texts) -> Float32
 
 The loss of Kraken's training of `model` on the batch of `lines` (prepared line images, height × width, as
-`prepare_line` makes them) and their transcriptions `texts`: the CTC loss of each line on the log-softmax of the
+`network_input` makes them, as `prepare_line` for a Kraken model) and their transcriptions `texts`: the CTC loss of each line on the log-softmax of the
 network's output, summed over the lines, as Kraken 7.2 computes it with PyTorch on a batch padded to its widest line,
 the network in evaluation mode (without dropout). A line whose text cannot be aligned with its output adds 0.
 """
-function ctc_loss(model::Recognizer, lines::AbstractVector{<:AbstractMatrix{<:Real}}, texts::AbstractVector{<:AbstractString})
+function ctc_loss(model::AbstractRecognizer, lines::AbstractVector{<:AbstractMatrix{<:Real}}, texts::AbstractVector{<:AbstractString})
 	check_batch(model, lines, texts)
-	layers = Tuple(model.layers)
+	layers = Tuple(network_layers(model))
 	xs = padded_lines(lines)
 	losses = zeros(Float32, length(lines))
 	Threads.@threads :dynamic for i in eachindex(lines)
@@ -422,16 +425,16 @@ end
 	ctc_gradient(model, lines, texts; backend = NoAutoDiff()) -> (loss, gradients)
 
 The loss of [`ctc_loss`](@ref) and its gradient with respect to every weight of `model`: `gradients` has one entry for
-each of `model.layers`, of the same type, holding in place of each weight its gradient (a layer without weights is
+each of the layers of `model` (`network_layers`), of the same type, holding in place of each weight its gradient (a layer without weights is
 itself). The gradient of the network is computed, the lines on Julia's threads, by `backend`: `NoAutoDiff()`,
 HistoricalATR's own backward pass, written by hand for every layer; or an automatic differentiation, through
 DifferentiationInterface: `AutoEnzyme()` (Enzyme) or `AutoMooncake()` (with Mooncake loaded).
 """
-function ctc_gradient(model::Recognizer, lines::AbstractVector{<:AbstractMatrix{<:Real}}, texts::AbstractVector{<:AbstractString};
+function ctc_gradient(model::AbstractRecognizer, lines::AbstractVector{<:AbstractMatrix{<:Real}}, texts::AbstractVector{<:AbstractString};
 		backend::ADTypes.AbstractADType = ADTypes.NoAutoDiff())
 	check_batch(model, lines, texts)
-	check_backend(model.layers, backend)
-	layers = Tuple(model.layers)
+	layers = Tuple(network_layers(model))
+	check_backend(layers, backend)
 	loss, total = batch_gradient(layers, padded_lines(lines), [size(line, 2) for line in lines], [encode(model, t) for t in texts],
 		fill(nothing, length(lines)); backend)
 	loss, collect(Any, total)

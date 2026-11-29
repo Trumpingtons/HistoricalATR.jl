@@ -5,9 +5,10 @@ Python. HistoricalATR does what Kraken 7.2 does:
 
 - **Segmentation:** with blla, it finds the text lines and regions of a page image and writes them to an ALTO or PAGE
   file.
-- **Recognition:** with a model such as CATMuS Medieval, it reads the text of each line.
+- **Recognition:** with a model such as CATMuS Medieval, read from either of Kraken's formats, it reads the text
+  of each line.
 - **Fine-tuning:** it trains a recognition model further on transcribed pages, as `ketos train -i` does, and saves it
-  as a `.mlmodel` file that Kraken reads.
+  as a `.safetensors` or `.mlmodel` file that Kraken reads.
 
 ## Installation
 

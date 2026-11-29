@@ -10,11 +10,11 @@
 """
 	TrainingLine
 
-A line to train or validate on: its image, cut, in grey, scaled to the model's height and padded (width, height), and
-its text as Kraken's training data has it.
+A line to train or validate on: its image, cut and prepared as the model reads it (`line_image`; for a Kraken model,
+in grey, scaled to the model's height and padded, width × height), and its text as Kraken's training data has it.
 """
 struct TrainingLine
-	image::Matrix{UInt8}
+	image::AbstractArray
 	text::String
 end
 
@@ -36,7 +36,7 @@ The lines of the ALTO or PAGE files `paths` that Kraken trains on, cut and scale
 left out: those without text (after normalisation) or without a boundary, and those that cannot be cut. The texts are
 put in display order with `reorder` (see `training_text`).
 """
-function training_lines(model::Recognizer, paths::AbstractVector{<:AbstractString}, form; reorder::Bool = true,
+function training_lines(model::AbstractRecognizer, paths::AbstractVector{<:AbstractString}, form; reorder::Bool = true,
 		base_direction::Union{Nothing, Symbol} = nothing)
 	pages = Vector{Vector{TrainingLine}}(undef, length(paths))
 	skipped = zeros(Int, length(paths))
@@ -51,10 +51,7 @@ function training_lines(model::Recognizer, paths::AbstractVector{<:AbstractStrin
 				continue
 			end
 			scaled = try
-				cut = cut_line(image, line.baseline, line.boundary)
-				w, h = size(cut, 2), size(cut, 3)
-				(w == 0 || h == 0 || trunc(Int, w * model.height / h) == 0) && throw(ArgumentError("an empty line"))
-				scaled_line(cut, model.height)
+				line_image(model, cut_line(image, line.baseline, line.boundary))
 			catch error
 				error isa ArgumentError || rethrow()
 				nothing
@@ -75,18 +72,17 @@ end
 union` adds them: a row of the output layer for each, drawn from PyTorch's Xavier uniform distribution with `rng`, and
 a bias of 0.
 """
-function add_labels(model::Recognizer, characters::Vector{String}, rng)
+function add_labels(model::AbstractRecognizer, characters::Vector{String}, rng)
 	isempty(characters) && return model
-	output = model.layers[end]
+	output = network_layers(model)[end]
 	output isa Linear || throw(ArgumentError("The last layer of the model is not an output layer to add labels to."))
 	inputs = size(output.weight, 2)
 	k = length(characters)
 	bound = sqrt(6 / (inputs + k))
 	rows = Float32.((2 .* rand(rng, Float32, k, inputs) .- 1) .* bound)
-	layers = copy(model.layers)
+	layers = copy(network_layers(model))
 	layers[end] = Linear(vcat(output.weight, rows), vcat(output.bias, zeros(Float32, k)))
-	Recognizer(layers, vcat(model.codec, characters), model.height, model.channels,
-		output_labels(model.vgsl, length(model.codec) + k), model.metadata, model.file)
+	with_layers(model, layers, vcat(labels(model), characters))
 end
 
 """
@@ -94,14 +90,13 @@ end
 those of the characters of the training texts: the other rows of the output layer and their biases are removed, and the
 labels after them renumbered to close the gaps.
 """
-function keep_labels(model::Recognizer, keep::Vector{Int})
-	length(keep) == length(model.codec) && return model
-	output = model.layers[end]
+function keep_labels(model::AbstractRecognizer, keep::Vector{Int})
+	length(keep) == length(labels(model)) && return model
+	output = network_layers(model)[end]
 	output isa Linear || throw(ArgumentError("The last layer of the model is not an output layer to remove labels from."))
-	layers = copy(model.layers)
+	layers = copy(network_layers(model))
 	layers[end] = Linear(output.weight[keep, :], output.bias[keep])
-	Recognizer(layers, model.codec[keep], model.height, model.channels, output_labels(model.vgsl, length(keep)),
-		model.metadata, model.file)
+	with_layers(model, layers, labels(model)[keep])
 end
 
 """The VGSL specification `vgsl` with an output layer of `labels` labels."""
@@ -230,8 +225,8 @@ The character and word accuracies of `model` on `lines`, read in batches of `bat
 edit distance of the text read from each line's text, summed, over the number of characters of the texts, and the same
 of their words (split at whitespace).
 """
-function accuracy(model::Recognizer, lines::Vector{TrainingLine}, batch_size::Int)
-	layers = Tuple(model.layers)
+function accuracy(model::AbstractRecognizer, lines::Vector{TrainingLine}, batch_size::Int)
+	layers = Tuple(network_layers(model))
 	# each line padded to the widest of its batch
 	widths = zeros(Int, length(lines))
 	for batch in Iterators.partition(eachindex(lines), batch_size)
@@ -240,7 +235,7 @@ function accuracy(model::Recognizer, lines::Vector{TrainingLine}, batch_size::In
 	errors = zeros(Int, length(lines))
 	word_errors = zeros(Int, length(lines))
 	Threads.@threads :dynamic for i in eachindex(lines)
-		x = line_input(lines[i].image)
+		x = network_input(model, lines[i].image)
 		padded = zeros(Float32, widths[i], size(x, 1), 1, 1)
 		padded[1:size(x, 2), :, 1, 1] = permutedims(x)
 		logits, _ = training_logits(layers, padded, size(x, 2))
@@ -256,7 +251,9 @@ end
 	fine_tune(model, pages; validation = String[], kwargs...) -> (model, report)
 
 `model` trained further on the text lines of `pages` (paths of ALTO or PAGE files with baselines, line polygons and
-transcriptions), as Kraken 7.2's `ketos train -i` trains a model it loads, with its defaults (no augmentation unless asked for).
+transcriptions), as Kraken 7.2's `ketos train -i` trains a model it loads, with its defaults (no augmentation unless
+asked for). `model` is any `AbstractRecognizer` that provides what training needs (see `AbstractRecognizer`), such as a
+Kraken model read by `load_model`.
 The lines of `validation` (other page files) measure the character accuracy after each epoch; without them, a random
 tenth of the lines of `pages` does (`partition`, the share kept for training). The model given is not changed: the
 model returned is the one of the epoch of best accuracy, with Kraken's metadata of a trained model (the validation
@@ -329,7 +326,7 @@ Keywords, Kraken's defaults first, but for the size of a batch:
 rate of its last step), the best of
 them, the number of training and validation lines, the lines left out and the characters added and removed.
 """
-function fine_tune(model::Recognizer, pages::AbstractVector{<:AbstractString}; validation::AbstractVector{<:AbstractString} = String[],
+function fine_tune(model::AbstractRecognizer, pages::AbstractVector{<:AbstractString}; validation::AbstractVector{<:AbstractString} = String[],
 		batch_size::Union{Int, Symbol} = :auto, optimiser::Optimisers.AbstractRule = kraken_adamw(),
 		learning_rate::Union{Nothing, Real} = nothing, warmup::Int = 0, schedule = :constant, cosine_epochs::Int = 10,
 		cosine_minimum::Real = 1e-6, gamma::Real = 0.1, step_size::Int = 10, plateau_factor::Real = 0.1,
@@ -358,8 +355,7 @@ function fine_tune(model::Recognizer, pages::AbstractVector{<:AbstractString}; v
 	base === nothing && (learning_rate !== nothing || warmup > 0 || schedule !== :constant) &&
 		throw(ArgumentError("$(typeof(optimiser)) has no learning rate to set, warm up or schedule."))
 	learning_rate === nothing || (optimiser = Optimisers.adjust(optimiser, base))
-	model.height > 0 || throw(ArgumentError("HistoricalATR trains models whose lines are scaled to a height."))
-	check_backend(model.layers, backend)
+	check_backend(network_layers(model), backend)
 	form = normalization === nothing ? nothing : Symbol(normalization)
 	train, skipped = training_lines(model, pages, form; reorder, base_direction)
 	if isempty(validation)
@@ -373,7 +369,7 @@ function fine_tune(model::Recognizer, pages::AbstractVector{<:AbstractString}; v
 	isempty(train) && throw(ArgumentError("No lines to train on."))
 	isempty(valid) && throw(ArgumentError("No lines to validate on."))
 	# the characters the model has no label for, as Kraken finds them when a text cannot be encoded
-	codes = Set(model.codec)
+	codes = Set(labels(model))
 	failing = [line.text for line in train if !can_encode(model, line.text)]
 	missing_characters = sort(unique(string(c) for text in failing for c in text if !(string(c) in codes)))
 	removed_characters = String[]
@@ -385,8 +381,8 @@ function fine_tune(model::Recognizer, pages::AbstractVector{<:AbstractString}; v
 		# (and the blank) kept in order, then the characters it has none for, in their order of first appearance
 		alphabet = unique(string(c) for line in train for c in line.text)
 		characters = Set(alphabet)
-		keep = [label for (label, code) in enumerate(model.codec) if isempty(code) || code in characters]
-		removed_characters = [code for code in model.codec if !isempty(code) && !(code in characters)]
+		keep = [label for (label, code) in enumerate(labels(model)) if isempty(code) || code in characters]
+		removed_characters = [code for code in labels(model) if !isempty(code) && !(code in characters)]
 		missing_characters = [c for c in alphabet if !(c in codes)]
 		tuned = keep_labels(tuned, keep)
 	elseif !isempty(failing)
@@ -394,7 +390,7 @@ function fine_tune(model::Recognizer, pages::AbstractVector{<:AbstractString}; v
 	end
 	tuned = add_labels(tuned, missing_characters, rng)
 	targets = [encode(tuned, line.text) for line in train]
-	layers = Tuple(tuned.layers)
+	layers = Tuple(network_layers(tuned))
 	parameters = weights(layers)
 	state = Optimiser(optimiser, parameters)
 	# the weights of the output layer, the last, which alone are trained while the backbone is frozen
@@ -406,7 +402,7 @@ function fine_tune(model::Recognizer, pages::AbstractVector{<:AbstractString}; v
 	schedule === :one_cycle && ((rate, momentum) = one_cycle(base, cycle, 0))
 	history = NamedTuple{(:epoch, :loss, :accuracy, :word_accuracy, :seconds, :learning_rate),
 		Tuple{Int, Float64, Float64, Float64, Float64, Union{Nothing, Float64}}}[]
-	best, best_layers, best_score = 0, deepcopy(tuned.layers), -Inf
+	best, best_layers, best_score = 0, deepcopy(network_layers(tuned)), -Inf
 	# Lightning's early stopping on the accuracy: once it calls for a stop, training stops when `min_epochs` are done
 	score_to_beat, waiting, stopping = -Inf, 0, false
 	verbose && println("Training on ", length(train), " lines, validating on ", length(valid), " lines",
@@ -419,7 +415,7 @@ function fine_tune(model::Recognizer, pages::AbstractVector{<:AbstractString}; v
 		total = 0.0
 		used = rate
 		for batch in Iterators.partition(Random.randperm(rng, length(train)), batch_size)
-			lines = [line_input(train[i].image) for i in batch]
+			lines = [network_input(tuned, train[i].image) for i in batch]
 			augment && (lines = [Augmentation.augment(rng, x) for x in lines])
 			seeds = [rand(rng, UInt64) for _ in batch]
 			frozen = steps < freeze_backbone
@@ -465,7 +461,7 @@ function fine_tune(model::Recognizer, pages::AbstractVector{<:AbstractString}; v
 			round(score; digits = 4), ", ", round(time() - started; digits = 1), " s")
 		verbose && flush(stdout)
 		if score > best_score
-			best, best_layers, best_score = epoch, deepcopy(tuned.layers), score
+			best, best_layers, best_score = epoch, deepcopy(network_layers(tuned)), score
 		end
 		epochs === nothing || continue
 		# a stop at an accuracy of 1, or after `lag` epochs without a better one
@@ -479,8 +475,7 @@ function fine_tune(model::Recognizer, pages::AbstractVector{<:AbstractString}; v
 		end
 		stopping && epoch >= min_epochs && break
 	end
-	result = Recognizer(best_layers, tuned.codec, tuned.height, tuned.channels, tuned.vgsl,
-		trained_metadata(tuned, history[1:best], train), tuned.file)
+	result = record_training(with_layers(tuned, best_layers, labels(tuned)), history[1:best], train)
 	result, (epochs = history, best = best, training_lines = length(train), validation_lines = length(valid),
 		skipped_lines = skipped, added_characters = missing_characters, removed_characters = removed_characters)
 end
@@ -492,7 +487,7 @@ every one has two shades only, else `L`), the line images of today's line extrac
 specification, as Kraken 7.2 keeps them in its metadata too. The parameters of the earlier training (`hyper_params`) are
 kept, with the normalization of its texts.
 """
-function trained_metadata(model::Recognizer, epochs, lines::Vector{TrainingLine})
+function trained_metadata(model::KrakenRecognizer, epochs, lines::Vector{TrainingLine})
 	out = copy(model.metadata)
 	out["metrics"] = Any[Any[e.epoch - 1, Dict{String, Any}("val_accuracy" => e.accuracy, "val_word_accuracy" => e.word_accuracy,
 		"val_metric" => e.accuracy)] for e in epochs]
@@ -505,11 +500,16 @@ function trained_metadata(model::Recognizer, epochs, lines::Vector{TrainingLine}
 	out
 end
 
+"""`model` with Kraken's metadata of a model it has trained (`trained_metadata`)."""
+record_training(model::KrakenRecognizer, epochs, lines::Vector{TrainingLine}) =
+	KrakenRecognizer(model.layers, model.codec, model.height, model.channels, model.vgsl,
+		trained_metadata(model, epochs, lines), model.file, model.prefix, model.biases)
+
 """The codec of `model` as Kraken saves it, each text with its label (the blank, label 0, has none)."""
-codec_map(model::Recognizer) = Dict(code => [label - 1] for (label, code) in enumerate(model.codec) if !isempty(code))
+codec_map(model::KrakenRecognizer) = Dict(code => [label - 1] for (label, code) in enumerate(model.codec) if !isempty(code))
 
 """The Unicode normalization of the texts `model` was trained on, from its metadata, or `nothing`."""
-function default_normalization(model::Recognizer)
+function default_normalization(model::KrakenRecognizer)
 	parameters = get(model.metadata, "hyper_params", nothing)
 	parameters === nothing && return nothing
 	form = get(parameters, "normalization", nothing)
@@ -517,7 +517,7 @@ function default_normalization(model::Recognizer)
 end
 
 """Whether the codec of `model` encodes `text`."""
-function can_encode(model::Recognizer, text::AbstractString)
+function can_encode(model::AbstractRecognizer, text::AbstractString)
 	try
 		encode(model, text)
 		true

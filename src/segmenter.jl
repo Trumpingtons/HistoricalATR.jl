@@ -4,15 +4,15 @@
 # turned into probabilities, one map for each kind of object the model finds.
 
 """
-	Segmenter
+	KrakenSegmenter
 
-A Kraken segmentation model: its layers, the height its pages are scaled to, its number of channels (3 for colour,
+A Kraken segmentation model, read from either of the formats Kraken saves (Core ML or safetensors): its layers, the height its pages are scaled to, its number of channels (3 for colour,
 1 for grey), the map of its output that holds each kind of object (`class_mapping["aux"]` the starts and ends of the
 lines, `["baselines"]` each kind of baseline, `["regions"]` each kind of region), whether its lines are toplines
 (`nothing` for centre lines), the kinds of region that bound the outlines of the lines, its VGSL specification and
 Kraken's metadata.
 """
-struct Segmenter
+struct KrakenSegmenter <: AbstractSegmenter
 	layers::Vector{Any}
 	height::Int
 	channels::Int
@@ -23,41 +23,54 @@ struct Segmenter
 	metadata::Dict{String, Any}
 end
 
-function Base.show(io::IO, model::Segmenter)
+function Base.show(io::IO, model::KrakenSegmenter)
 	kinds = sum(length(model.class_mapping[k]) for k in ("baselines", "regions") if haskey(model.class_mapping, k); init = 0)
-	print(io, "Segmenter(height ", model.height, ", ", kinds, " kinds of object, ", length(model.layers), " layers)")
+	print(io, "KrakenSegmenter(height ", model.height, ", ", kinds, " kinds of object, ", length(model.layers), " layers)")
 end
 
 """
-	load_segmenter(path) -> Segmenter
+	load_segmenter(path) -> KrakenSegmenter
 
-The Kraken segmentation model saved at `path` (a Core ML .mlmodel file, as Kraken writes it), such as blla.mlmodel,
-Kraken's default. Its layers are read as `load_model` reads them, and its class mapping from Kraken's metadata.
+The Kraken segmentation model saved at `path`, in either of the formats Kraken saves: a Core ML file (.mlmodel), such
+as blla.mlmodel, Kraken's default, or a safetensors file (.safetensors), whose segmentation model, the only one of the
+file, is built from its VGSL specification. Its layers are read as `load_model` reads them, and its class mapping from
+Kraken's metadata.
 """
 function load_segmenter(path::AbstractString)
-	user, metadata, network, _ = read_kraken_file(path)
-	get(metadata, "model_type", nothing) == "segmentation" || error("$(path) is not a segmentation model.")
-	height, width, channels = input_shape(user["vgsl"], path)
+	bytes = read(path)
+	if is_safetensors(bytes)
+		header, tensors = read_safetensors(bytes, path)
+		prefix, kraken = kraken_model(header, path, "segmentation")
+		vgsl = String(kraken["vgsl"])
+		metadata = Dict{String, Any}(String(k) => v for (k, v) in kraken)
+		layers, _ = safetensors_layers(vgsl_blocks(vgsl, path), tensors, prefix, path)
+	else
+		user, metadata, network, _ = read_kraken_file(path)
+		get(metadata, "model_type", nothing) in ("segmentation", ["segmentation"]) || error("$(path) is not a segmentation model.")
+		vgsl = user["vgsl"]
+		layers = nothing
+	end
+	height, width, channels = input_shape(vgsl, path)
 	height > 1 && width == 0 || error("$(path) does not scale its pages to a fixed height, which HistoricalATR requires.")
 	channels in (1, 3) || error("$(path) takes $(channels) channels; HistoricalATR reads models of 1 or 3.")
 	get(metadata, "one_channel_mode", nothing) == "1" && error("$(path) takes binarised pages, which HistoricalATR does not make.")
-	layers = read_layers(network, path)
+	layers === nothing && (layers = read_layers(network, path))
 	mapping = Dict{String, Dict{String, Int}}(String(kind) => Dict{String, Int}(String(name) => Int(index) for (name, index) in names)
-		for (kind, names) in metadata["class_mapping"])
+		for (kind, names) in json_value(metadata["class_mapping"]))
 	bounding = get(metadata, "bounding_regions", nothing)
-	Segmenter(layers, height, channels, mapping, get(metadata, "topline", false), bounding === nothing ? String[] : String.(bounding),
-		user["vgsl"], metadata)
+	KrakenSegmenter(layers, height, channels, mapping, get(metadata, "topline", false),
+		bounding === nothing ? String[] : String.(json_value(bounding)), vgsl, metadata)
 end
 
 """
-	segmentation_input(model, image) -> (input, scaled)
+	segmentation_input(model, image) -> (; input, scaled)
 
 The page `image` (bytes, bands × width × height) as Kraken's input transforms prepare it for `model`: in the model's
 colour mode, resized by Pillow's Lanczos filter to the model's height and the width in proportion, then as the network
 takes it, (width, height, channels, 1), from 0 to 1 with ink high (the largest value of the page less each value).
 `scaled` is the resized page in grey (width, height), on which the outlines of the lines are computed.
 """
-function segmentation_input(model::Segmenter, image::Array{UInt8, 3})
+function segmentation_input(model::KrakenSegmenter, image::Array{UInt8, 3})
 	bands, w, h = size(image)
 	page = model.channels == 3 ? (bands == 3 ? image : repeat(image, 3, 1, 1)) : reshape(grey(image), 1, w, h)
 	height = model.height
@@ -69,22 +82,25 @@ function segmentation_input(model::Segmenter, image::Array{UInt8, 3})
 	end
 	x = Float32.(resized) .* Float32(1 / 255)
 	x = maximum(x) .- x
-	reshape(permutedims(x, (2, 3, 1)), width, height, size(page, 1), 1), grey(resized)
+	(input = reshape(permutedims(x, (2, 3, 1)), width, height, size(page, 1), 1), scaled = grey(resized))
 end
 
 """
 	network_output(model, input; torch_threads=1) -> Array{Float32, 3}
 
-The output of the network of `model` on `input` (as `segmentation_input` makes it): one map of logits (width, height)
+The output of the network of `model` on `input` (the `input` of what `segmentation_input` makes, or all of it): one map of logits (width, height)
 for each class, at the network's own resolution, as PyTorch computes it with `torch_threads` threads.
 """
-function network_output(model::Segmenter, input::Array{Float32, 4}; torch_threads::Int = 1)
+function network_output(model::KrakenSegmenter, input::Array{Float32, 4}; torch_threads::Int = 1)
 	x = input
 	for layer in model.layers
 		x = layer isa GroupNorm ? layer(x; torch_threads) : layer(x)
 	end
 	x[:, :, :, 1]
 end
+
+network_output(model::KrakenSegmenter, prepared::NamedTuple; torch_threads::Int = 1) =
+	network_output(model, prepared.input; torch_threads)
 
 """
 PyTorch's nearest index (`F.interpolate`, mode "nearest") of output `index` (from 0) when `insize` values are

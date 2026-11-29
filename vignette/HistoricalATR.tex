@@ -51,7 +51,7 @@
    transcribed pages of a manuscript of one's own, giving the lines and the text Kraken gives.}
   {blla, Kraken's default segmentation model, which finds baselines and text regions. CATMuS Medieval 1.6.2, a Kraken
    recognition model of Old and Middle French, Latin, Spanish, Italian and other languages, or any Kraken recognition
-   model saved as a Core ML file (\texttt{.mlmodel}).}
+   model saved as a Core ML file (\texttt{.mlmodel}) or in safetensors (\texttt{.safetensors}), Kraken 7.2's default.}
   {\package{HistoricalATR}{https://github.com/Trumpingtons/HistoricalATR.jl}, MIT. It computes the networks with
    NNlib.jl, their gradient by a backward pass written by hand (or with Enzyme.jl) and the steps of training with
    Optimisers.jl, reads page files with
@@ -71,8 +71,8 @@ models read a line image as a sequence of columns with convolutions and bidirect
 classification (CTC, \nmcite{graves2006}{Graves, Fernández, Gomez and Schmidhuber, 2006}). CATMuS Medieval, of
 \nmcite{pinche2026}{Pinche and 13 coauthors (2026)}, is one of them, trained on the CATMuS Medieval corpus
 (\nmcite{clerice2024}{Clérice and 17 coauthors, 2024}): its transcriptions are graphematic, abbreviations kept as
-written and each diacritic a character of its own (NFD). HistoricalATR reads both models from the Core ML files in
-which Kraken saves them, and does with them what Kraken 7.2 does. Neither is bundled with the package: blla, published
+written and each diacritic a character of its own (NFD). HistoricalATR reads both models from the files in which
+Kraken saves them, Core ML or safetensors, and does with them what Kraken 7.2 does. Neither is bundled with the package: blla, published
 with Kraken under the Apache 2.0 licence, is downloaded from Kraken's repository as Kraken 7.2 ships it, and CATMuS
 Medieval, under the Creative Commons Attribution 4.0 licence, from Zenodo, each checked by its SHA-256 checksum, and
 both keep their licences.
@@ -80,13 +80,13 @@ both keep their licences.
 \nmsection{From a page image to its text}
 \begin{valuetable}{@{}P{25mm} P{40mm} L@{}}
 Step & Function & What it computes \\ \midrule
-Models & \fn{load\_segmenter}, \fn{load\_model} & The two models, downloaded once, blla (\fn{:blla}) from Kraken's repository (5 MB) and CATMuS Medieval (\fn{:catmus\_medieval}) from Zenodo (16 MB), each checked by its SHA-256 checksum; \fn{load\_model} with a path reads any Kraken recognition model \\
+Models & \fn{load\_segmenter}, \fn{load\_model} & The two models, downloaded once, blla (\fn{:blla}) from Kraken's repository (5 MB) and CATMuS Medieval (\fn{:catmus\_medieval}) from Zenodo (16 MB), each checked by its SHA-256 checksum; \fn{load\_model} with a path reads any Kraken recognition model, from a Core ML or safetensors file \\
 Lines & \fn{segment}, \fn{write\_alto}, \fn{write\_page\_xml} & The text lines and regions of a page image, each line with its baseline and outline, in reading order, written to an ALTO or PAGE file as Kraken writes it \\
 Page file & \fn{read\_page}, \fn{read\_image} & The image and text lines of an ALTO or PAGE file, each with its baseline, outline and transcription, as Kraken's \texttt{XMLPage} reads them \\
 Line image & \fn{cut\_line}, \fn{prepare\_line} & Each line cut out along its outline, straightened along its baseline, in grey, scaled to the model's height and padded, as the network's input \\
 Text & \fn{probabilities}, \fn{decode}, \fn{recognize}, \fn{write\_predictions} & The network's probability of each label at each column, the greedy CTC decoding, the text of every line of a page, read on Julia's threads, and a JSON file of the lines and the text read \\
 Loss & \fn{ctc\_loss}, \fn{ctc\_gradient} & The CTC loss of Kraken's training on a batch of prepared lines and their transcriptions, and its gradient with respect to every weight of the network \\
-Training & \fn{fine\_tune}, \fn{save\_model} & The model trained further on transcribed pages, as \texttt{ketos train -i} trains it, with a report of its epochs, and saved as a Kraken model file \\
+Training & \fn{fine\_tune}, \fn{save\_model} & The model trained further on transcribed pages, as \texttt{ketos train -i} trains it, with a report of its epochs, and saved as a Kraken model file, safetensors or Core ML \\
 \end{valuetable}
 
 \nmsub{Use}
@@ -341,12 +341,20 @@ them (above). \texttt{ketos train -i} loads the model, trains it with PyTorch Li
 graphics processor when there is one, saves a checkpoint after each epoch and converts the best one into a model file
 (safetensors by default, Core ML with \texttt{-{}-weights-format coreml}); \fn{fine\_tune} does the same in one
 function, on the processor's threads, and returns the best model with a report of its epochs, which \fn{save\_model}
-writes as a Core ML file.
+writes in either format.
 
 \nmsection{Saving a fine-tuned model}
-\fn{save\_model} writes a recognition model into the Core ML file it was read from, field by field: the weights of
-each layer, the number of output labels, the codec, the VGSL specification and Kraken's metadata, as they now are. A
-model saved unchanged gives that file again, byte for byte. Kraken 7.2 and \fn{load\_model} read the file.
+\fn{save\_model} writes a recognition model in the format of the file's extension, and Kraken 7.2 and
+\fn{load\_model} read either. As \texttt{.safetensors}, Kraken 7.2's default, it writes the tensors of each layer in
+PyTorch's layout, named as Kraken names them (\texttt{<prefix>.nn.<layer>.<module>.<weight>}), with Kraken's metadata
+(\texttt{kraken\_meta}), the codec and the VGSL specification as they now are, whatever file the model was read from,
+so that a Core ML model is converted, as Kraken's \texttt{convert\_models} converts it. PyTorch keeps two biases for
+each direction of an LSTM, the input's and the recurrent's, which HistoricalATR adds into one; they are written as they
+were read, each with half of the change of their sum, as PyTorch, which gives both the same gradient, changes each (a
+Core ML file keeps only the sum, which Kraken loads as the recurrent bias, the input bias 0). As \texttt{.mlmodel}, for
+a model read from a Core ML file, it writes that file, field by field: the weights of each layer, the number of output
+labels, the codec, the VGSL specification and Kraken's metadata, as they now are. A model saved unchanged gives that
+file again, byte for byte.
 
 The model \fn{fine\_tune} returns carries the metadata Kraken gives a model it has trained: \texttt{metrics}, the
 validation accuracies of each epoch up to the best, numbered from 0; \texttt{accuracy} emptied; the image mode of the
@@ -354,6 +362,30 @@ training lines; \texttt{legacy\_polygons} false; \texttt{model\_type} \texttt{re
 specification, which Kraken keeps in its metadata too. The parameters of the model's earlier training
 (\texttt{hyper\_params}) are kept, with the normalisation of its texts, so that a model fine-tuned again normalises its
 texts as before. ketos, with one epoch on two Czech pages, wrote a model without them and with \texttt{metrics} empty.
+
+\nmsection{Models of other kinds}
+\fn{recognize}, \fn{fine\_tune} and \fn{segment} work with any model that implements HistoricalATR's interface.
+Kraken's models, from either of its formats, are \fn{KrakenRecognizer} and \fn{KrakenSegmenter}.
+
+\begin{valuetable}{@{}P{38mm} L@{}}
+Function & What the model provides \\ \midrule
+\multicolumn{2}{@{}l}{\fn{AbstractRecognizer}} \\
+\fn{line\_image} & The cut line image prepared as the model reads it, or \fn{nothing} for a line it cannot read \\
+\fn{network\_input} & That image as its network takes it, a matrix (height, width) \\
+\fn{network\_output} & The network's probability of each label at each step along the line \\
+\fn{decode} & The characters read from that output (greedy CTC decoding for a Kraken model) \\
+\fn{labels}, \fn{network\_layers}, \fn{with\_layers} & For training: the output labels, the layers of the network with their weights, and the model with new layers and labels \\
+\fn{record\_training}, \fn{default\_normalization} & Optional: the record of a training in the model, and the normalisation of its texts \\
+\fn{save\_model} & A writer \\
+\multicolumn{2}{@{}l}{\fn{AbstractSegmenter}} \\
+\fn{segmentation\_input} & The page prepared for the network \\
+\fn{network\_output} & The network's output on it \\
+\fn{segment\_output} & The lines and regions of the page read from that output \\
+\end{valuetable}
+
+\fn{fine\_tune} trains with the CTC loss. Each layer computes its forward pass in training and, for HistoricalATR's own
+backward pass, its backward pass; a model whose layers have no backward pass of their own is trained with Enzyme or
+Mooncake (\fn{backend}).
 
 \nmsection{How it was checked}
 A port is faithful when it gives what the original gives on the same input. On 27 November 2026, recognition and

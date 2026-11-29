@@ -43,7 +43,7 @@ end
 The characters read on `line` of `image`, none where Kraken emits an empty record: a line without a boundary, one it
 cannot cut (outside the image, or a baseline shorter than 5 pixels), and one whose image is empty or of a single shade.
 """
-function read_line(model::Recognizer, image::Array{UInt8, 3}, line::TextLine)
+function read_line(model::AbstractRecognizer, image::Array{UInt8, 3}, line::TextLine)
 	line.boundary === nothing && return Character[]
 	cut = try
 		cut_line(image, line.baseline, line.boundary)
@@ -51,12 +51,11 @@ function read_line(model::Recognizer, image::Array{UInt8, 3}, line::TextLine)
 		error isa ArgumentError || rethrow()
 		return Character[]
 	end
-	w, h = size(cut, 2), size(cut, 3)
-	# Pillow cannot scale an image to a width of 0
-	(w == 0 || h == 0 || trunc(Int, w * model.height / h) == 0) && return Character[]
-	x = prepare_line(cut, model.height)
+	prepared = line_image(model, cut)
+	prepared === nothing && return Character[]
+	x = network_input(model, prepared)
 	minimum(x) == maximum(x) && return Character[]
-	decode(model, probabilities(model, x))
+	decode(model, network_output(model, x))
 end
 
 """
@@ -82,15 +81,17 @@ end
 	recognize(model, path; ...) -> Vector{Prediction}
 
 The text of each of `lines` (text lines with their baselines and boundaries) of `image` (bands, width, height), read by
-`model` as Kraken reads it: each line cut out along its baseline and boundary, prepared for the network, decoded
-greedily and, with `reorder`, put in logical order, the order of reading, by Kraken's Unicode Bidirectional Algorithm,
-as `kraken ocr` does by default (`--reorder`), which a line of Hebrew, Syriac or Arabic needs, the network reading it
-from left to right; a line of a left-to-right script alone is the same in both orders. `base_direction` is the
-direction of a line where its characters do not settle it (`--base-dir`): `:L`, `:R`, or `nothing`, Kraken's `auto`,
-that of its first strong character. A line Kraken cannot read gives an empty prediction. With a `page` or the `path`
+`model`, any `AbstractRecognizer`: each line cut out along its baseline and boundary, prepared for the network
+(`line_image`, `network_input`), read by it (`network_output`) and decoded (`decode`); with a Kraken model, as Kraken
+reads it, decoded greedily. With `reorder`, the line is put in logical order, the order of reading, by Kraken's
+Unicode Bidirectional Algorithm, as `kraken ocr` does by default (`--reorder`), which a line of Hebrew, Syriac or
+Arabic needs, the network reading it from left to right; a line of a left-to-right script alone is the same in both
+orders. `base_direction` is the direction of a line where its characters do not settle it (`--base-dir`): `:L`, `:R`,
+or `nothing`, Kraken's `auto`, that of its first strong character. A line the model cannot read gives an empty
+prediction. With a `page` or the `path`
 of its ALTO or PAGE file, the lines of that page, on its image. The lines are read on Julia's threads.
 """
-function recognize(model::Recognizer, image::Array{UInt8, 3}, lines::AbstractVector{TextLine}; reorder::Bool = true,
+function recognize(model::AbstractRecognizer, image::Array{UInt8, 3}, lines::AbstractVector{TextLine}; reorder::Bool = true,
 		base_direction::Union{Nothing, Symbol} = nothing)
 	base_direction in (nothing, :L, :R) || throw(ArgumentError("base_direction is :L, :R or nothing, not $(repr(base_direction))."))
 	predictions = Vector{Prediction}(undef, length(lines))
@@ -102,9 +103,9 @@ function recognize(model::Recognizer, image::Array{UInt8, 3}, lines::AbstractVec
 	predictions
 end
 
-recognize(model::Recognizer, page::Page; kwargs...) = recognize(model, read_image(page.image), page.lines; kwargs...)
+recognize(model::AbstractRecognizer, page::Page; kwargs...) = recognize(model, read_image(page.image), page.lines; kwargs...)
 
-recognize(model::Recognizer, path::AbstractString; kwargs...) = recognize(model, read_page(path); kwargs...)
+recognize(model::AbstractRecognizer, path::AbstractString; kwargs...) = recognize(model, read_page(path); kwargs...)
 
 """
 	write_predictions(path, page, predictions)

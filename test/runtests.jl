@@ -187,8 +187,7 @@ end
 			end
 			epochs = [(epoch = 1, loss = 1.0, accuracy = 0.9, word_accuracy = 0.7, seconds = 1.0)]
 			lines = [HistoricalATR.TrainingLine(fill(0xff, 40, model.height), "a")]
-			tuned = HistoricalATR.Recognizer(tuned.layers, tuned.codec, tuned.height, tuned.channels, tuned.vgsl,
-				HistoricalATR.trained_metadata(tuned, epochs, lines), tuned.file)
+			tuned = HistoricalATR.record_training(tuned, epochs, lines)
 			saved = load_model(save_model(joinpath(dir, "tuned.mlmodel"), tuned))
 			summary(m) = (m.codec, m.height, m.channels, m.vgsl, m.metadata, [w for (w, _) in HistoricalATR.weights(m.layers)])
 			@test summary(saved) == summary(tuned)

@@ -1,6 +1,7 @@
-# Saving a Kraken recognition model to a Core ML file (.mlmodel), which Kraken and HistoricalATR read: the file the model
-# was read from, field by field, with the weights of its network, the number of its output labels, its codec, its VGSL
-# specification and Kraken's metadata as they now are. A model saved as it was read gives that file again, byte for byte.
+# Saving a Kraken recognition model, which Kraken and HistoricalATR read, in either of Kraken's formats: a Core ML file
+# (.mlmodel), the file the model was read from, field by field, with the weights of its network, the number of its output
+# labels, its codec, its VGSL specification and Kraken's metadata as they now are (a model saved as it was read gives that
+# file again, byte for byte); or a safetensors file (.safetensors), as Kraken 7.2 writes it.
 
 """The varint `x` written to `io`."""
 function write_varint(io::IO, x::UInt64)
@@ -137,12 +138,51 @@ end
 """
 	save_model(path, model)
 
-Writes `model` to `path` as a Core ML file (.mlmodel), as Kraken saves a recognition model: the file it was read from,
-with the weights of its network, its output labels, its codec (`codec`), its VGSL specification (`vgsl`) and Kraken's
-metadata (`kraken_meta`) as they now are. Kraken and [`load_model`](@ref) read it. A model saved as it was read gives that
-file again, byte for byte.
+Writes the Kraken recognition model `model` to `path`, in the format of its extension, as Kraken saves a recognition
+model; Kraken and [`load_model`](@ref) read it:
+
+- `.safetensors`, Kraken 7.2's default: its tensors in PyTorch's layout, named as Kraken names them, with Kraken's
+  metadata (`kraken_meta`), its codec and its VGSL specification as they now are, whatever the format the model was
+  read from, so that a model read from a Core ML file is converted, as Kraken's `convert_models` converts it;
+- `.mlmodel`, for a model read from a Core ML file: that file, with the weights of its network, its output labels, its
+  codec (`codec`), its VGSL specification (`vgsl`) and Kraken's metadata (`kraken_meta`) as they now are. A model
+  saved as it was read gives that file again, byte for byte.
 """
-function save_model(path::AbstractString, model::Recognizer)
+function save_model(path::AbstractString, model::KrakenRecognizer)
+	extension = lowercase(splitext(path)[2])
+	extension == ".safetensors" && return save_safetensors(path, model)
+	extension == ".mlmodel" || throw(ArgumentError("save_model writes a .safetensors or .mlmodel file, not $(repr(basename(path)))."))
+	isempty(model.file) && throw(ArgumentError("The model was read from safetensors; HistoricalATR writes a Core ML file " *
+		"only from the one a model was read from. Save it as .safetensors."))
+	save_coreml(path, model)
+end
+
+"""
+Writes the Kraken recognition model `model` to `path` as a safetensors file, as Kraken 7.2's `write_safetensors`
+writes it: one model, under the prefix it was read with (a new one, as Kraken's, for a model read from Core ML), its
+metadata Kraken's (`_kraken_min_version`, `_tasks`, `_model`, then the model's own, with its codec and VGSL
+specification as they now are).
+"""
+function save_safetensors(path::AbstractString, model::KrakenRecognizer)
+	prefix = isempty(model.prefix) ? string(UUIDs.uuid4()) : model.prefix
+	metadata = Dict{String, Any}(model.metadata)
+	tasks = get(metadata, "model_type", ["recognition"])
+	tasks isa AbstractString && (tasks = [tasks])
+	metadata["model_type"] = tasks
+	metadata["_tasks"] = tasks
+	metadata["_model"] = "TorchVGSLModel"
+	haskey(metadata, "_kraken_min_version") || (metadata["_kraken_min_version"] = "5.0.0")
+	metadata["codec"] = codec_map(model)
+	metadata["vgsl"] = model.vgsl
+	tensors = layer_tensors(vgsl_blocks(model.vgsl, path), model.layers, model.biases, prefix)
+	write_safetensors(path, Dict("kraken_meta" => JSON.json(Dict(prefix => metadata))), tensors)
+end
+
+"""
+Writes the Kraken recognition model `model`, read from a Core ML file, to `path` as a Core ML file: that file, with the
+weights of its network, its output labels, its codec, its VGSL specification and Kraken's metadata as they now are.
+"""
+function save_coreml(path::AbstractString, model::KrakenRecognizer)
 	root = view(model.file, 1:length(model.file))
 	labels = length(model.codec)
 	codec = codec_map(model)
