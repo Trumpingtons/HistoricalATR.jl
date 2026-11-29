@@ -47,11 +47,13 @@
   {Kraken's segmentation, recognition and fine-tuning, with its models, without Python}
 
 \factsheet
-  {To find the text lines of a manuscript page, read them with a trained model, and train that model further on a few
-   transcribed pages of a manuscript of one's own, giving the lines and the text Kraken gives.}
+  {To find the text lines of a page of a manuscript or an early printed book, read them with a trained model, and
+   train that model further on a few transcribed pages of a manuscript or a book of one's own, giving the lines and the
+   text Kraken gives.}
   {blla, Kraken's default segmentation model, which finds baselines and text regions. CATMuS Medieval 1.6.2, a Kraken
-   recognition model of Old and Middle French, Latin, Spanish, Italian and other languages, or any Kraken recognition
-   model saved as a Core ML file (\texttt{.mlmodel}) or in safetensors (\texttt{.safetensors}), Kraken 7.2's default.}
+   recognition model of Old and Middle French, Latin, Spanish, Italian and other languages; CATMuS-Print, a Kraken
+   model of printed books from the 16th to the 21st century; or any Kraken recognition model saved as a Core ML file
+   (\texttt{.mlmodel}) or in safetensors (\texttt{.safetensors}), Kraken 7.2's default.}
   {\package{HistoricalATR}{https://github.com/Trumpingtons/HistoricalATR.jl}, MIT. It computes the networks with
    NNlib.jl, their gradient by a backward pass written by hand (or with Enzyme.jl) and the steps of training with
    Optimisers.jl, reads page files with
@@ -589,6 +591,9 @@ character error rate of 0.29\% (word error rate 1.88\%); training stopped after 
 0.44 hours. The rates are those of the lines kept, the same before and after, against TCP's text in the model's
 normalisation; the lines the alignment leaves out, the hardest, are not among them. The model learns TCP's
 conventions where they are not the page's, such as s for ſ.
+Saved by \fn{save\_model} as a Core ML file, the fine-tuned model is read by Kraken 7.2, with its 221 characters
+and the metadata of its training, and Kraken reads the 191 lines that blla finds on pages 9, 37, 141, 306 and 478
+with the same text as HistoricalATR, on every line.
 
 \nmsection{References}
 {\footnotesize\raggedright\setlength{\parskip}{1pt}
