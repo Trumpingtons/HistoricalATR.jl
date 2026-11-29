@@ -5,7 +5,7 @@
 
 % A package Pollis needs for a page of its own, not one that reproduces a paper: its own header, key facts and credit
 \renewcommand{\vignetteauthor}{Antonio Saragga Seabra}
-\renewcommand{\vignettedate}{28 November 2026}
+\renewcommand{\vignettedate}{29 November 2026}
 \renewcommand{\vignettelicense}{MIT}
 \fancyfoot[L]{\footnotesize\color{soft}\textbf{Pollis}\enspace Domain Packages\enspace·\enspace\nmtheme}
 \renewcommand{\nmhead}[3]{%
@@ -546,10 +546,56 @@ Task 1, as the competition publishes Kraken's & 9.30\% & 32.24\% \\
   training does not follow ketos's step for step.
 \end{itemize}
 
+\nmsection{Printed text: Newton's Principia}
+Early printed books are read as manuscripts are, line by line. The first edition of Newton's \emph{Principia}
+(\nmcite{newton1687}{Newton, 1687}), in Latin, in roman and italic type, with the long s, æ and œ, the abbreviation q;
+for \emph{-que}, woodcut diagrams with lettered points set into the text and mathematics in the line, is read with
+CATMuS-Print (Large), a Kraken model of printed books of the 16th to the 21st century (\nmcite{gabay2024}{Gabay and
+Clérice, 2024}), whose layers, with group normalisations after its convolutions, HistoricalATR reads and trains. The
+page images are the Internet Archive's scan of the Boston Public Library's copy; the text, the keyboarded edition of
+EEBO-TCP (A52251, CC0), transcribed from another copy, which writes s for ſ, ae for æ and oe for œ, keeps the hyphens
+at the ends of lines but not the line breaks, and leaves out the running heads, catchwords and signatures.
+
+\nmsub{Reading}
+On six pages (6, 9, 37, 57, 141 and 176), HistoricalATR reads all 229 lines that Kraken 7.2 found with blla as Kraken
+reads them, the same text on every line, with CATMuS-Print and with two other models, McCATMuS (\nmcite{chague2024}{Chagué, 2024}) and CATMuS Medieval.
+Against TCP's text, the lines of each page joined in reading order and both texts folded to TCP's conventions,
+CATMuS-Print reads the text lines of the four plain pages with a character error rate of 0.54\% (word error rate
+4.00\%), McCATMuS with 2.34\% and CATMuS Medieval with 5.43\%. None writes the long s: CATMuS-Print normalises its
+texts with NFKD, which turns ſ into s. On the page of mathematics, blla cuts stacked fractions and exponents into
+fragments, and every model is near 30\%.
+
+\nmsub{Ground truth and fine-tuning}
+TCP's text of a page was cut into the page's lines by aligning it, by edit distance, with CATMuS-Print's readings
+joined in reading order, cut where the joins between lines fall. A line was left without text, which
+\fn{fine\_tune} skips, when TCP does not have it (a running head, a catchword, a lettered point), when its text
+differs from its reading by more than 15\% of its characters, when it is cut inside a word, or when its text has a
+superscript or TCP's mark of a punctuation mark it could not make out; where the model reads æ and TCP writes ae, the
+line's text takes æ. Twenty pages were split before any result: 14 for training (427 lines, 25,148 characters), 3 for
+validation (94 lines) and 3 held out (pages 9, 306 and 478), with the diagram of page 37 and the mathematics of page
+141 for measuring only. \fn{fine\_tune} trained CATMuS-Print with batches of 8 lines, AdamW at a learning rate of
+0.001, early stopping after 10 epochs without a better one and new characters added (\texttt{resize = :union}), on 8
+threads of an Apple M4:
+
+\begin{valuetable}{@{}L >{\raggedleft\arraybackslash}p{18mm} >{\raggedleft\arraybackslash}p{18mm} >{\raggedleft\arraybackslash}p{18mm} >{\raggedleft\arraybackslash}p{18mm}@{}}
+Lines & CER before & CER after & WER before & WER after \\ \midrule
+Held out, pages 9, 306, 478 (95 lines) & 1.30\% & 0.29\% & 8.43\% & 1.98\% \\
+Diagram, page 37 (27 lines) & 1.44\% & 0.33\% & 9.68\% & 1.94\% \\
+Mathematics, page 141 (13 lines) & 3.04\% & 2.58\% & 17.14\% & 16.19\% \\
+\end{valuetable}
+
+One character the model had no label for, $\times$, was added. The best epoch was the first, with a validation
+character error rate of 0.29\% (word error rate 1.88\%); training stopped after 10 more without a better one, in
+0.44 hours. The rates are those of the lines kept, the same before and after, against TCP's text in the model's
+normalisation; the lines the alignment leaves out, the hardest, are not among them. The model learns TCP's
+conventions where they are not the page's, such as s for ſ.
+
 \nmsection{References}
 {\footnotesize\raggedright\setlength{\parskip}{1pt}
+\nmref{chague2024}{Chagué, A. (2024). McCATMuS -- Transcription model for handwritten, printed and typewritten documents from the 16th century to the 21st century. Kraken recognition model, CC BY 4.0. Zenodo. \nmdoi{10.5281/zenodo.13788177}}
 \nmref{clerice2026}{Clérice, T. and Kiessling, B. (2026). ICDAR 2026 Competition on Multilingual Medieval Handwriting Recognition. Test set with its transcriptions, CC BY 4.0. Zenodo. \nmdoi{10.5281/zenodo.19884972}}
 \nmref{clerice2024}{Clérice, T., Pinche, A., Vlachou-Efstathiou, M., Chagué, A., Camps, J.-B., Gille Levenson, M., Brisville-Fertin, O., Boschetti, F., Fischer, F., Gervers, M., Boutreux, A., Manton, A., Gabay, S., O'Connor, P., Haverals, W., Kestemont, M., Vandyck, C. and Kiessling, B. (2024). CATMuS Medieval: a multilingual large-scale cross-century dataset in Latin script for handwritten text recognition and beyond. \emph{Document Analysis and Recognition -- ICDAR 2024}, Lecture Notes in Computer Science, 174--194. \href{https://doi.org/10.1007/978-3-031-70543-4_11}{\color{pblue}doi:10.1007/978-3-031-70543-4\_11}}
+\nmref{gabay2024}{Gabay, S. and Clérice, T. (2024). CATMuS-Print [Large]. Kraken recognition model, CC BY 4.0. Zenodo. \nmdoi{10.5281/zenodo.10592716}}
 \nmref{graves2006}{Graves, A., Fernández, S., Gomez, F. and Schmidhuber, J. (2006). Connectionist temporal classification: labelling unsegmented sequence data with recurrent neural networks. \emph{Proceedings of the 23rd International Conference on Machine Learning}, 369--376. \nmdoi{10.1145/1143844.1143891}}
 \nmref{hochreiter1997}{Hochreiter, S. and Schmidhuber, J. (1997). Long short-term memory. \emph{Neural Computation}, 9(8), 1735--1780. \nmdoi{10.1162/neco.1997.9.8.1735}}
 \nmref{kiessling2019}{Kiessling, B. (2019). Kraken -- a universal text recognizer for the humanities. \emph{Digital Humanities 2019 (DH2019)}, Utrecht. \nmdoi{10.34894/z9g2ex}}
@@ -558,6 +604,7 @@ Task 1, as the competition publishes Kraken's & 9.30\% & 32.24\% \\
 \nmref{kingma2015}{Kingma, D. P. and Ba, J. L. (2015). Adam: a method for stochastic optimization. \emph{International Conference on Learning Representations}. \nmdoi{10.48550/arXiv.1412.6980}}
 \nmref{loshchilov2019}{Loshchilov, I. and Hutter, F. (2019). Decoupled weight decay regularization. \emph{International Conference on Learning Representations}. \nmdoi{10.48550/arXiv.1711.05101}}
 \nmref{moses2020}{Moses, W. S. and Churavy, V. (2020). Instead of rewriting foreign code for machine learning, automatically synthesize fast gradients. \href{https://arxiv.org/abs/2010.01709}{\color{pblue}arXiv:2010.01709}}
+\nmref{newton1687}{Newton, I. (1687). \emph{Philosophiae naturalis principia mathematica}. Londini: Jussu Societatis Regiae ac typis Josephi Streater. The Boston Public Library's copy on the Internet Archive, \href{https://archive.org/details/philosophiaenatu00newt_0}{\color{pblue}archive.org/details/philosophiaenatu00newt\_0}; its keyboarded text, EEBO-TCP A52251, Text Creation Partnership (2003), CC0 1.0, \href{https://github.com/textcreationpartnership/A52251}{\color{pblue}github.com/textcreationpartnership/A52251}}
 \nmref{pinche2026}{Pinche, A., Clérice, T., Vlachou-Efstathiou, M., Chagué, A., Camps, J.-B., Gille Levenson, M., Brisville-Fertin, O., Boschetti, F., Fischer, F., Gervers, M., Boutreux, A., Manton, A., Gabay, S. and Ferrante, G. (2026). CATMuS Medieval 1.6.2. Kraken recognition model, CC BY 4.0. Zenodo. \nmdoi{10.5281/zenodo.21488839}}
 }
 
