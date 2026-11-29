@@ -32,7 +32,7 @@ export Character, load_model, probabilities, decode, transcription, cut_line, pr
 export TextLine, Page, Prediction, read_page, read_image, recognize, write_predictions, model_path
 export load_segmenter, Segmentation, Region, segment, write_alto, write_page_xml
 export AlignedLine, align_text, write_texts, PRINT_EQUIVALENTS
-export ctc_loss, ctc_gradient, fine_tune, save_model
+export ctc_loss, ctc_gradient, fine_tune, save_model, write_model_summary
 # the gradient of fine_tune and ctc_gradient (`backend`), from ADTypes: HistoricalATR's own backward pass or an
 # automatic differentiation
 using ADTypes: NoAutoDiff, AutoEnzyme, AutoMooncake
@@ -60,5 +60,6 @@ include("backward.jl")
 include("augment.jl")
 include("training.jl")
 include("save.jl")
+include("summary.jl")
 
 end
