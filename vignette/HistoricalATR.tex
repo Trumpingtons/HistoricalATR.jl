@@ -185,6 +185,47 @@ general libraries that read images and files.
   blanks left out, each character with its columns and confidence.
 \end{itemize}
 
+\nmsub{The network of CATMuS Medieval, layer by layer}
+CATMuS Medieval, like blla, is data, not a program: its file, \texttt{catmus-medieval-1.6.0.mlmodel} (16 MB), holds
+three things. The network's weights. The codec, the text of each of the network's output labels: label 0 is the blank,
+no character, and CATMuS Medieval has 252 labels, the blank and 251 characters. And the description of the network's
+layers, as Core ML's list of layers and as a specification in VGSL, Kraken's notation for networks. CATMuS Medieval's is
+{\small\begin{verbatim}
+[1,120,0,1 Cr3,13,32 Do0.1,2 Mp2,2 Cr3,13,32 Do0.1,2 Mp2,2 Cr3,9,64 Do0.1,2 Mp2,2
+ Cr3,9,64 Do0.1,2 S1(1x0)1,3 Lbx200 Do0.1,2 Lbx200 Do0.1,2 Lbx200 Do O1c252]
+\end{verbatim}
+}
+\noindent which reads, layer by layer, for a line image $w$ pixels wide (each max-pooling rounds the width down):
+\begin{valuetable}{@{}P{30mm} L P{30mm}@{}}
+VGSL & Layer & Size after it \\ \midrule
+\texttt{1,120,0,1} & The input: a line image in grey, 120 pixels high, of any width & $120 \times w$, 1 channel \\
+\texttt{Cr3,13,32} & A convolution of 32 filters of 3 by 13 pixels, with ReLU & $120 \times w$, 32 \\
+\texttt{Mp2,2} & Max-pooling over windows of 2 by 2 & $60 \times w/2$, 32 \\
+\texttt{Cr3,13,32} & A convolution of 32 filters of 3 by 13, with ReLU & $60 \times w/2$, 32 \\
+\texttt{Mp2,2} & Max-pooling & $30 \times w/4$, 32 \\
+\texttt{Cr3,9,64} & A convolution of 64 filters of 3 by 9, with ReLU & $30 \times w/4$, 64 \\
+\texttt{Mp2,2} & Max-pooling & $15 \times w/8$, 64 \\
+\texttt{Cr3,9,64} & A convolution of 64 filters of 3 by 9, with ReLU & $15 \times w/8$, 64 \\
+\texttt{S1(1x0)1,3} & A reshape: the 15 rows of 64 channels of each column become one vector & $w/8$ columns of 960 \\
+\texttt{Lbx200}, three times & A bidirectional LSTM along the width, 200 units in each direction, the two directions side by side & $w/8$ columns of 400 \\
+\texttt{O1c252} & The output layer: a linear map to the 252 labels at each column, made probabilities by a softmax, trained with the CTC loss & $w/8$ columns of 252 \\
+\texttt{Do0.1,2}, \texttt{Do} & Dropout, in fine-tuning only: whole channels with probability 0.1 after the convolutions and between the LSTM layers, single values with probability 0.5 after the last & unchanged \\
+\end{valuetable}
+
+\fn{load\_model} builds the network from the description in the file, so that a Kraken model with other layers is
+read in the same way; the network is not written into the package. Each layer computes as Kraken computes it with
+PyTorch. The convolutions, max-poolings and activations are those of NNlib.jl, the library of neural-network functions
+on which Flux.jl and Lux.jl are built; neither framework is used. The reshape, the dropout and the output layer are
+written in the package, and so is the bidirectional LSTM: the products of a whole line's columns with the input
+weights are computed at once, by BLAS, and the recurrent step, column after column in each direction, is coded by
+hand, since that small product costs more on BLAS's threads than it saves. The probabilities are then decoded by the
+greedy CTC decoding.
+
+Reading a page runs the network forward only, and no automatic differentiation is involved. Fine-tuning needs the
+gradient of the loss with respect to every weight: by default (\texttt{backend = NoAutoDiff()}) it is computed by a
+backward pass written in the package for every layer; Enzyme (\texttt{AutoEnzyme()}) and Mooncake
+(\texttt{AutoMooncake()}), through DifferentiationInterface, are the other choices (\emph{The gradient}, below).
+
 \nmsub{Right-to-left text: Hebrew, Syriac and Arabic}
 The network reads a line image from left to right, so it gives the characters of a line in display order, the
 leftmost first, where Unicode keeps a text in logical order, the order of reading. Kraken 7.2 goes from one to the other
