@@ -88,7 +88,7 @@ both keep their licences.
 Step & Function & What it computes \\ \midrule
 Models & \fn{load\_segmenter}, \fn{load\_model} & The two models, downloaded once, blla (\fn{:blla}) from Kraken's repository (5 MB) and CATMuS Medieval (\fn{:catmus\_medieval}) from Zenodo (16 MB), each checked by its SHA-256 checksum; \fn{load\_model} with a path reads any Kraken recognition model, from a Core ML or safetensors file \\
 Lines & \fn{segment}, \fn{write\_alto}, \fn{write\_page\_xml} & The text lines and regions of a page image, each line with its baseline and outline, in reading order, written to an ALTO or PAGE file as Kraken writes it \\
-Page file & \fn{read\_page}, \fn{read\_image}, \fn{page\_files} & The image and text lines of an ALTO or PAGE file, each with its baseline, outline and transcription, as Kraken's \texttt{XMLPage} reads them, and the pages of a document, a file or the files of a folder in the order of their names, digits taken as numbers \\
+Page file & \fn{read\_page}, \fn{read\_image}, \fn{page\_files} & The image and text lines of an ALTO or PAGE file, each with its baseline, outline and transcription, as Kraken's \texttt{XMLPage} reads them (the image also found in the folder above), and the pages of a document, a file or the files of a folder in the order of their names, digits taken as numbers \\
 Line image & \fn{cut\_line}, \fn{prepare\_line} & Each line cut out along its outline, straightened along its baseline, in grey, scaled to the model's height and padded, as the network's input \\
 Text & \fn{probabilities}, \fn{decode}, \fn{recognize}, \fn{write\_predictions} & The network's probability of each label at each column, the greedy CTC decoding, the text of every line of a page, read on Julia's threads, and a JSON file of the lines and the text read \\
 Ink & \fn{word\_colours}, \fn{ink\_colour}, \fn{cut\_columns}, \fn{write\_texts} & The colour of the ink of each word of a line, red, black or struck through in red, measured on the line image in colour, the columns of the line image under steps of the network, and the text read written word by word into the page's ALTO or PAGE file, with the styles of red and struck words \\
@@ -120,6 +120,16 @@ pages = ["folio_1r.xml", "folio_1v.xml", "folio_2r.xml"]
 tuned, report = fine_tune(model, pages; validation = ["folio_2v.xml"],
                            resize = :union)
 save_model("my_model.mlmodel", tuned)
+\end{verbatim}
+}
+A document of several pages is a folder of page images or of their ALTO or PAGE files. \fn{page\_files} lists them in
+the order of their names, folio 2r before folio 10r, and \fn{read\_page} finds each page's image beside its file or in
+the folder above, as when the ground truth is kept in a folder of its own:
+{\small\begin{verbatim}
+for file in page_files("ms758/ground_truth"; extensions = (".xml",))
+    predictions = recognize(model, read_page(file))
+    write_texts(file, splitext(file)[1] * ".transcription.xml", predictions)
+end
 \end{verbatim}
 }
 

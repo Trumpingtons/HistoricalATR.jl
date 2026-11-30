@@ -92,12 +92,17 @@ function points_or_nothing(parse::Function, s)
 	end
 end
 
-"""The image path of a page file, or the file of that name next to it when the path does not exist."""
+"""
+The image path of a page file, or the file of that name next to it when the path does not exist, or, beyond Kraken,
+in the folder above it, where the images are when the page files are kept in a folder of their own.
+"""
 function image_path(folder, name)
 	path = joinpath(folder, name)
 	isfile(path) && return path
-	beside = joinpath(folder, basename(name))
-	isfile(beside) ? beside : path
+	for candidate in (joinpath(folder, basename(name)), joinpath(dirname(folder), basename(name)))
+		isfile(candidate) && return candidate
+	end
+	path
 end
 
 const ALTO_REGIONS = ("TextBlock", "Illustration", "GraphicalElement", "ComposedBlock")
@@ -159,7 +164,7 @@ end
 The page of the ALTO or PAGE file at `path`: its image and its text lines, each with its baseline, boundary polygon and
 transcription, read as Kraken reads them for a baseline model. A line without a baseline is left out. The image path is
 the one the file gives, relative to the file's folder, or the file of the same name next to it when that path does not
-exist.
+exist, or in the folder above it, as when ground truth is kept in a folder of its own beside the images.
 """
 function read_page(path::AbstractString)
 	root = EzXML.root(EzXML.readxml(path))
