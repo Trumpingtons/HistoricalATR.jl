@@ -17,6 +17,9 @@ end
 const DATA = joinpath(@__DIR__, "data")
 const FIXTURES = JSON.parsefile(joinpath(DATA, "fixtures.json"))
 
+"""A recognition model of no network, whose steps spread evenly over the line image: the default `cut_columns`."""
+struct DrawnRecognizer <: HistoricalATR.AbstractRecognizer end
+
 points(v) = v === nothing ? nothing : [(Int(p[1]), Int(p[2])) for p in v]
 
 """
@@ -257,5 +260,20 @@ end
 				(layout(joinpath(DATA, case["alto"]), "</Description>"), layout(joinpath(DATA, case["page_xml"]), "</Metadata>"))
 			@test [[(l.id, l.baseline, l.boundary) for l in read_page(file).lines] for file in (alto, pagexml)] == [lines, lines]
 		end
+	end
+	@testset "the colour of the ink of each word on a drawn line: black, red, struck through in red" begin
+		# paper with words in black ink in columns 11 to 30, in red ink in 61 to 80, and in black ink in 111 to 130 struck
+		# through by a red line two rows high; 75 steps, two columns each
+		cut = repeat(UInt8[230, 215, 180], 1, 150, 20)
+		cut[:, 11:30, 5:15] .= UInt8[50, 40, 30]
+		cut[:, 61:80, 5:15] .= UInt8[190, 50, 40]
+		cut[:, 111:130, 5:15] .= UInt8[50, 40, 30]
+		cut[:, 108:132, 9:10] .= UInt8[190, 50, 40]
+		characters = [Character(t, s, s, 0.9f0) for (t, s) in (("a", 8), ("b", 12), (" ", 22), ("c", 33), ("d", 37), (" ", 47), ("e", 58), ("f", 62))]
+		colours = word_colours(DrawnRecognizer(), cut, 75, characters)
+		@test (colours, HistoricalATR.colour_runs(Prediction("l", "ab cd ef", characters, colours))) ==
+			([:black, :black, :none, :red, :red, :none, :struck, :struck],
+				[Dict("text" => "ab", "colour" => "black"), Dict("text" => " ", "colour" => ""), Dict("text" => "cd", "colour" => "red"),
+					Dict("text" => " ", "colour" => ""), Dict("text" => "ef", "colour" => "struck")])
 	end
 end

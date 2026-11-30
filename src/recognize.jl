@@ -31,31 +31,46 @@ end
 """
 	Prediction
 
-The text read on a line: the line's `id`, the `text` and its `characters`, empty when the line could not be read.
+The text read on a line: the line's `id`, the `text` and its `characters`, empty when the line could not be read, and
+the colour of the ink of each character on the page, `colours`: `:red`, `:black`, or `:struck` for black ink struck
+through with a red line, measured word by word (`word_colours`), or `:none` for a space, a word with too little ink to
+tell, a page in grey, or a line read without `colours`; and `positions`, where each character starts and ends along
+the line's baseline, in pixels, as Kraken places it (`step_position`), empty when not known.
 """
 struct Prediction
 	id::String
 	text::String
 	characters::Vector{Character}
+	colours::Vector{Symbol}
+	positions::Vector{NTuple{2, Int}}
 end
+
+Prediction(id::AbstractString, text::AbstractString, characters::Vector{Character}, colours::Vector{Symbol}) =
+	Prediction(id, text, characters, colours, NTuple{2, Int}[])
+
+Prediction(id::AbstractString, text::AbstractString, characters::Vector{Character}) =
+	Prediction(id, text, characters, fill(:none, length(characters)))
 
 """
 The characters read on `line` of `image`, none where Kraken emits an empty record: a line without a boundary, one it
-cannot cut (outside the image, or a baseline shorter than 5 pixels), and one whose image is empty or of a single shade.
+cannot cut (outside the image, or a baseline shorter than 5 pixels), and one whose image is empty or of a single shade;
+with them, the line image cut out and the number of steps of the network's output, or `nothing` when none was read.
 """
 function read_line(model::AbstractRecognizer, image::Array{UInt8, 3}, line::TextLine)
-	line.boundary === nothing && return Character[]
+	unread = (Character[], nothing)
+	line.boundary === nothing && return unread
 	cut = try
 		cut_line(image, line.baseline, line.boundary)
 	catch error
 		error isa ArgumentError || rethrow()
-		return Character[]
+		return unread
 	end
 	prepared = line_image(model, cut)
-	prepared === nothing && return Character[]
+	prepared === nothing && return unread
 	x = network_input(model, prepared)
-	minimum(x) == maximum(x) && return Character[]
-	decode(model, network_output(model, x))
+	minimum(x) == maximum(x) && return unread
+	output = network_output(model, x)
+	decode(model, output), (; cut, steps = size(output, 2))
 end
 
 """
@@ -76,7 +91,8 @@ function logical_order(characters::Vector{Character}, base_direction::Union{Noth
 end
 
 """
-	recognize(model, image, lines; reorder = true, base_direction = nothing) -> Vector{Prediction}
+	recognize(model, image, lines; reorder = true, base_direction = nothing, colours = true, red_share = 0.5)
+		-> Vector{Prediction}
 	recognize(model, page::Page; ...) -> Vector{Prediction}
 	recognize(model, path; ...) -> Vector{Prediction}
 
@@ -87,18 +103,26 @@ reads it, decoded greedily. With `reorder`, the line is put in logical order, th
 Unicode Bidirectional Algorithm, as `kraken ocr` does by default (`--reorder`), which a line of Hebrew, Syriac or
 Arabic needs, the network reading it from left to right; a line of a left-to-right script alone is the same in both
 orders. `base_direction` is the direction of a line where its characters do not settle it (`--base-dir`): `:L`, `:R`,
-or `nothing`, Kraken's `auto`, that of its first strong character. A line the model cannot read gives an empty
+or `nothing`, Kraken's `auto`, that of its first strong character. With `colours`, beyond Kraken, each word read on a
+page in colour is given the colour of its ink, red (rubrication) or black, or struck for black ink struck through with
+a red line (a correction), measured on the line image in colour (`word_colours`), red when at least `red_share` of its
+ink is red. A line the model cannot read gives an empty
 prediction. With a `page` or the `path`
 of its ALTO or PAGE file, the lines of that page, on its image. The lines are read on Julia's threads.
 """
 function recognize(model::AbstractRecognizer, image::Array{UInt8, 3}, lines::AbstractVector{TextLine}; reorder::Bool = true,
-		base_direction::Union{Nothing, Symbol} = nothing)
+		base_direction::Union{Nothing, Symbol} = nothing, colours::Bool = true, red_share::Real = 0.5)
 	base_direction in (nothing, :L, :R) || throw(ArgumentError("base_direction is :L, :R or nothing, not $(repr(base_direction))."))
+	0 < red_share <= 1 || throw(ArgumentError("red_share is above 0 and at most 1, not $red_share."))
 	predictions = Vector{Prediction}(undef, length(lines))
 	Threads.@threads :dynamic for i in eachindex(lines)
-		characters = read_line(model, image, lines[i])
+		characters, seen = read_line(model, image, lines[i])
 		reorder && (characters = logical_order(characters, base_direction))
-		predictions[i] = Prediction(lines[i].id, transcription(characters), characters)
+		inks = colours && seen !== nothing && size(image, 1) == 3 ? word_colours(model, seen.cut, seen.steps, characters; red_share) :
+			fill(:none, length(characters))
+		positions = seen === nothing ? NTuple{2, Int}[] :
+			[(step_position(model, seen.cut, seen.steps, c.first), step_position(model, seen.cut, seen.steps, c.last)) for c in characters]
+		predictions[i] = Prediction(lines[i].id, transcription(characters), characters, inks, positions)
 	end
 	predictions
 end
@@ -112,13 +136,29 @@ recognize(model::AbstractRecognizer, path::AbstractString; kwargs...) = recogniz
 
 Writes the text read on each line of `page` to the JSON file at `path`: the page's `image`, `width` and `height`, and for
 each line its `id`, `baseline` and `boundary` (lists of [x, y] points, the boundary `null` when the file gives none), the
-`text` read and the `transcription` the page file gives (empty when none).
+`text` read, the `transcription` the page file gives (empty when none), and `runs`, the text read cut where the colour
+of its ink changes, each run with its `text` and `colour` (`"red"`, `"black"`, `"struck"` for black ink struck through in
+red, or `""` for a space or a word whose colour was not told), which together make the `text`.
 """
 function write_predictions(path::AbstractString, page::Page, predictions::AbstractVector{Prediction})
 	length(predictions) == length(page.lines) || throw(ArgumentError("$(length(predictions)) predictions for $(length(page.lines)) lines"))
 	points(v) = v === nothing ? nothing : [[x, y] for (x, y) in v]
-	lines = [Dict("id" => l.id, "baseline" => points(l.baseline), "boundary" => points(l.boundary), "text" => p.text, "transcription" => l.text)
-		for (l, p) in zip(page.lines, predictions)]
+	lines = [Dict("id" => l.id, "baseline" => points(l.baseline), "boundary" => points(l.boundary), "text" => p.text, "transcription" => l.text,
+		"runs" => colour_runs(p)) for (l, p) in zip(page.lines, predictions)]
 	write(path, JSON.json(Dict("image" => page.image, "width" => page.width, "height" => page.height, "lines" => lines)))
 	path
+end
+
+"""The text of `prediction` cut where the colour of its characters changes: each run its `text` and `colour`."""
+function colour_runs(prediction::Prediction)
+	runs = Dict{String, String}[]
+	for (character, colour) in zip(prediction.characters, prediction.colours)
+		name = colour === :none ? "" : String(colour)
+		if !isempty(runs) && runs[end]["colour"] == name
+			runs[end]["text"] *= character.text
+		else
+			push!(runs, Dict("text" => character.text, "colour" => name))
+		end
+	end
+	runs
 end

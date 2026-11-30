@@ -88,9 +88,10 @@ both keep their licences.
 Step & Function & What it computes \\ \midrule
 Models & \fn{load\_segmenter}, \fn{load\_model} & The two models, downloaded once, blla (\fn{:blla}) from Kraken's repository (5 MB) and CATMuS Medieval (\fn{:catmus\_medieval}) from Zenodo (16 MB), each checked by its SHA-256 checksum; \fn{load\_model} with a path reads any Kraken recognition model, from a Core ML or safetensors file \\
 Lines & \fn{segment}, \fn{write\_alto}, \fn{write\_page\_xml} & The text lines and regions of a page image, each line with its baseline and outline, in reading order, written to an ALTO or PAGE file as Kraken writes it \\
-Page file & \fn{read\_page}, \fn{read\_image} & The image and text lines of an ALTO or PAGE file, each with its baseline, outline and transcription, as Kraken's \texttt{XMLPage} reads them \\
+Page file & \fn{read\_page}, \fn{read\_image}, \fn{page\_files} & The image and text lines of an ALTO or PAGE file, each with its baseline, outline and transcription, as Kraken's \texttt{XMLPage} reads them, and the pages of a document, a file or the files of a folder in the order of their names, digits taken as numbers \\
 Line image & \fn{cut\_line}, \fn{prepare\_line} & Each line cut out along its outline, straightened along its baseline, in grey, scaled to the model's height and padded, as the network's input \\
 Text & \fn{probabilities}, \fn{decode}, \fn{recognize}, \fn{write\_predictions} & The network's probability of each label at each column, the greedy CTC decoding, the text of every line of a page, read on Julia's threads, and a JSON file of the lines and the text read \\
+Ink & \fn{word\_colours}, \fn{ink\_colour}, \fn{cut\_columns}, \fn{write\_texts} & The colour of the ink of each word of a line, red, black or struck through in red, measured on the line image in colour, the columns of the line image under steps of the network, and the text read written word by word into the page's ALTO or PAGE file, with the styles of red and struck words \\
 Ground truth & \fn{align\_text}, \fn{write\_texts} & A transcription of a page without its line breaks, such as an edition's or a keyboarded text, cut into the page's lines by aligning it with a model's readings, and the lines' texts written into the page's ALTO or PAGE file \\
 Loss & \fn{ctc\_loss}, \fn{ctc\_gradient} & The CTC loss of Kraken's training on a batch of prepared lines and their transcriptions, and its gradient with respect to every weight of the network \\
 Training & \fn{fine\_tune}, \fn{save\_model} & The model trained further on transcribed pages, as \texttt{ketos train -i} trains it, with a report of its epochs, and saved as a Kraken model file, safetensors or Core ML \\
@@ -271,6 +272,35 @@ network reads with the transcriptions in display order. A line of a left-to-righ
 orders, except that the algorithm leaves out the characters of class BN, such as a soft hyphen or a zero-width joiner,
 as Kraken's does. The port was not checked against Kraken's on right-to-left lines. \fn{segment} takes Kraken's \texttt{text\_direction = "horizontal-rl"}, which orders the lines and regions of
 a page written from right to left from its right.
+
+\nmsection{Beyond Kraken: words in red ink, and struck through in red}
+Kraken reads a line in grey and returns its characters alone, and CATMuS Medieval reads a single grey channel; the
+words a scribe or rubricator wrote in red, such as a running title, the start of a section, or the name of an authority
+cited and the place cited, come out as the others. HistoricalATR measures the colour of the ink of each word read on the
+line image in colour that it cuts out to read the line, which is no part of Kraken. The paper is the median colour of
+the line image; a pixel is ink when it is darker than 0.8 of the paper's lightness, or red; and red when its red is at
+least 0.55 of the paper's and its green and blue at most 0.65 and 0.75 of its own red. A word, the characters between
+two spaces, takes the columns from halfway after the character read before it to halfway before the one read after it,
+which \fn{cut\_columns} finds from the network's steps (with Kraken's 16 pixels of padding at each end), and is red when
+at least \texttt{red\_share} (0.5) of its ink is red. \fn{recognize} does this by default on a page in colour
+(\texttt{colours = true}), each prediction then holding \texttt{colours}, \texttt{:red}, \texttt{:black} or
+\texttt{:none} for each character, and \fn{write\_predictions} writes each line's text as \texttt{runs} of one colour.
+A word of black ink is \texttt{:struck}, a correction, when at least 3\% of its ink is red, in a band across the letters
+that crosses at least half the columns of its black ink and is at most 0.3 of its height. The colour is measured on the
+image, not read: faded red, a colour cast, a red initial touching a word or a red underline can mislead it.
+
+\fn{write\_texts} with the predictions writes the text read into the page's ALTO or PAGE file word by word, as Kraken
+writes a page it has read (\texttt{serialization.py} and its templates): each word and each run of spaces with its
+box and its outline, cut from the line's outline by the perpendiculars to the baseline where its characters start and
+end (Kraken's \texttt{compute\_polygon\_section}), and each character with its own and its confidence. The places of
+the characters along the baseline are Kraken's, the network's steps scaled to the line image less the padding
+(\texttt{\_scale\_val} of \texttt{rpred}), held in each prediction's \texttt{positions}. Beyond Kraken, a word in red
+names in ALTO the \texttt{TextStyle} \texttt{red\_ink} (\texttt{FONTCOLOR="FF0000"}) in \texttt{STYLEREFS}, and a struck
+word has \texttt{STYLE="strikethrough"}; in PAGE, the \texttt{Word} holds a \texttt{TextStyle} with
+\texttt{textColour="red"} or \texttt{strikethrough="true"}. On the 65 lines of a page of BnF français 1728 read by
+CATMuS Medieval, every word, space and character has Kraken's text, identifier, box and outline, and 6 of the 4,113 ALTO
+elements and 8 of the 10,187 PAGE elements differ only in the fourth digit of a confidence; both files validate against the ALTO 4.4 and
+PAGE 2019 schemas.
 
 \nmsection{Ground truth from a transcription}
 A page is often transcribed already, in an edition or a keyboarded text, but without its line breaks. \fn{align\_text}

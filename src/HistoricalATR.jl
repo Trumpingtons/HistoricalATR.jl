@@ -29,7 +29,8 @@ import UUIDs
 
 export AbstractRecognizer, AbstractSegmenter, KrakenRecognizer, KrakenSegmenter
 export Character, load_model, probabilities, decode, transcription, cut_line, prepare_line
-export TextLine, Page, Prediction, read_page, read_image, recognize, write_predictions, model_path
+export TextLine, Page, Prediction, read_page, page_files, read_image, recognize, write_predictions, model_path
+export word_colours, ink_colour, cut_columns
 export load_segmenter, Segmentation, Region, segment, write_alto, write_page_xml
 export AlignedLine, align_text, write_texts, PRINT_EQUIVALENTS
 export ctc_loss, ctc_gradient, fine_tune, save_model, write_model_summary
@@ -51,7 +52,9 @@ include("lines.jl")
 include("xml.jl")
 include("bidi.jl")
 include("recognize.jl")
+include("colours.jl")
 include("alignment.jl")
+include("words.jl")
 include("baselines.jl")
 include("outlines.jl")
 include("regions.jl")

@@ -169,6 +169,28 @@ function read_page(path::AbstractString)
 	throw(ArgumentError("$(path) is neither an ALTO nor a PAGE file (its root element is $(name))."))
 end
 
+"""
+	page_files(path; extensions = (".jpg", ".jpeg", ".png")) -> Vector{String}
+
+The pages of a document at `path`: `path` alone when it is a file, or the files of the folder `path` whose extension
+is one of `extensions` (in any case), in page order. Page order is the order of their names with each run of digits
+taken as a number, so that `f9.jpg` comes before `f10.jpg`. Hidden files (a name starting with `.`) and the files
+`write_texts` writes (a name ending `.transcription.xml`) are left out.
+"""
+function page_files(path::AbstractString; extensions = (".jpg", ".jpeg", ".png"))
+	isdir(path) || return [String(path)]
+	names = filter(readdir(path)) do name
+		!startswith(name, ".") && !endswith(lowercase(name), ".transcription.xml") &&
+			lowercase(splitext(name)[2]) in extensions && isfile(joinpath(path, name))
+	end
+	isempty(names) && throw(ArgumentError("$(path) has no files ending $(join(extensions, ", "))."))
+	[joinpath(path, name) for name in sort(names; by = page_order)]
+end
+
+"""The key of page order of a file name: its runs of digits as numbers, before the runs of other characters."""
+page_order(name::AbstractString) =
+	[all(isdigit, m.match) ? (0, parse(BigInt, m.match), String(m.match)) : (1, big(0), String(m.match)) for m in eachmatch(r"\d+|\D+", name)]
+
 """The text `s` escaped for an XML attribute or element."""
 xml_escape(s::AbstractString) = replace(s, "&" => "&amp;", "<" => "&lt;", ">" => "&gt;", "\"" => "&quot;")
 
