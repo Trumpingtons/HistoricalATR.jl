@@ -108,7 +108,7 @@ end
 
 # Kraken's line image is the cut line scaled to the model's height and padded with 16 columns on each side, and the
 # network's steps are spread evenly over that image (see `line_image`)
-function cut_columns(model::KrakenRecognizer, cut::Array{UInt8, 3}, steps::Integer, first::Real, last::Real)
+function cut_columns(model::LineRecognizer, cut::Array{UInt8, 3}, steps::Integer, first::Real, last::Real)
 	width, height = size(cut, 2), size(cut, 3)
 	scaled = trunc(Int, width * model.height / height)
 	padded = scaled + 32

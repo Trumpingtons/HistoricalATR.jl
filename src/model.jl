@@ -3,7 +3,7 @@
 # the file, with their weights laid out as Kraken's layers.py loads them, the codec and Kraken's metadata.
 
 """
-	KrakenRecognizer
+	LineRecognizer
 
 A Kraken recognition model, read from either of the formats Kraken saves (Core ML, `.mlmodel`, or safetensors,
 `.safetensors`): its layers, the text of each output label (`codec[label + 1]`, "" for the blank, label 0), the height
@@ -13,7 +13,7 @@ from safetensors), which `save_model` writes again with the model as it now is, 
 safetensors file it was read from ("" for one read from Core ML), and the input and recurrent biases of each direction
 of each LSTM as they were read (by the name of the input bias's tensor), whose sum its layers hold.
 """
-struct KrakenRecognizer <: AbstractRecognizer
+struct LineRecognizer <: AbstractRecognizer
 	layers::Vector{Any}
 	codec::Vector{String}
 	height::Int
@@ -25,8 +25,8 @@ struct KrakenRecognizer <: AbstractRecognizer
 	biases::Dict{String, NTuple{2, Vector{Float32}}}
 end
 
-function Base.show(io::IO, model::KrakenRecognizer)
-	print(io, "KrakenRecognizer(", length(model.codec), " labels, height ", model.height, ", ", length(model.layers), " layers)")
+function Base.show(io::IO, model::LineRecognizer)
+	print(io, "LineRecognizer(", length(model.codec), " labels, height ", model.height, ", ", length(model.layers), " layers)")
 end
 
 # The numbers of the fields of Core ML's .proto files (Model.proto, NeuralNetwork.proto) that a Kraken model uses.
@@ -170,7 +170,7 @@ function input_shape(vgsl::AbstractString, path::AbstractString)
 end
 
 """
-	load_model(path) -> KrakenRecognizer
+	load_model(path) -> LineRecognizer
 
 The Kraken recognition model saved at `path`, in either of the formats Kraken saves: a Core ML file (.mlmodel), with
 its VGSL specification, codec and metadata, or a safetensors file (.safetensors, Kraken 7.2's default), whose
@@ -205,7 +205,7 @@ function load_model(path::AbstractString)
 		labels[label[1] + 1] = code
 	end
 	height, _, channels = input_shape(vgsl, path)
-	KrakenRecognizer(layers, labels, height, channels, vgsl, metadata, file, prefix, biases)
+	LineRecognizer(layers, labels, height, channels, vgsl, metadata, file, prefix, biases)
 end
 
 """
@@ -214,7 +214,7 @@ end
 The probability of each label (rows, label 0 the blank first) at each step along the line (columns), for `line`, a
 prepared line image (height, width) with values from 0 to 1, ink high, as Kraken's input transforms make it.
 """
-function probabilities(model::KrakenRecognizer, line::AbstractMatrix{<:Real})
+function probabilities(model::LineRecognizer, line::AbstractMatrix{<:Real})
 	x = reshape(Float32.(permutedims(line)), size(line, 2), size(line, 1), 1, 1)
 	for layer in model.layers
 		x = layer(x)
@@ -242,7 +242,7 @@ end
 The characters of the line, by greedy (best path) CTC decoding as Kraken's `greedy_decoder`: the most probable label
 at each step, runs of the same label merged, blanks dropped.
 """
-function decode(model::KrakenRecognizer, probabilities::AbstractMatrix{Float32})
+function decode(model::LineRecognizer, probabilities::AbstractMatrix{Float32})
 	characters = Character[]
 	steps = size(probabilities, 2)
 	t = 1
@@ -262,7 +262,7 @@ end
 """The text of the decoded `characters`."""
 transcription(characters::Vector{Character}) = join(c.text for c in characters)
 
-# KrakenRecognizer's methods of the interface of a recognition model (see AbstractRecognizer)
+# LineRecognizer's methods of the interface of a recognition model (see AbstractRecognizer)
 
 """
 The line image `cut` (bands, width, height) in grey, scaled to the height of `model` by Pillow's Lanczos filter and
@@ -270,25 +270,25 @@ padded with 16 white columns on each side, as Kraken prepares it, or `nothing` f
 or height of 0, or one that would scale to a width of 0). A model that does not scale its lines to a height is an
 error.
 """
-function line_image(model::KrakenRecognizer, cut::Array{UInt8, 3})
+function line_image(model::LineRecognizer, cut::Array{UInt8, 3})
 	model.height > 0 || error("The model does not scale its lines to a height, which HistoricalATR requires.")
 	w, h = size(cut, 2), size(cut, 3)
 	(w == 0 || h == 0 || trunc(Int, w * model.height / h) == 0) && return nothing
 	scaled_line(cut, model.height)
 end
 
-network_input(model::KrakenRecognizer, image::AbstractMatrix{UInt8}) = line_input(image)
+network_input(model::LineRecognizer, image::AbstractMatrix{UInt8}) = line_input(image)
 
-network_output(model::KrakenRecognizer, input::AbstractMatrix{<:Real}) = probabilities(model, input)
+network_output(model::LineRecognizer, input::AbstractMatrix{<:Real}) = probabilities(model, input)
 
-labels(model::KrakenRecognizer) = model.codec
+labels(model::LineRecognizer) = model.codec
 
-network_layers(model::KrakenRecognizer) = model.layers
+network_layers(model::LineRecognizer) = model.layers
 
 """
 `model` with the network `layers` and the output labels `labels`, its VGSL specification giving the output layer that
 number of labels.
 """
-with_layers(model::KrakenRecognizer, layers::AbstractVector, labels::AbstractVector{String}) =
-	KrakenRecognizer(collect(Any, layers), labels, model.height, model.channels, output_labels(model.vgsl, length(labels)),
+with_layers(model::LineRecognizer, layers::AbstractVector, labels::AbstractVector{String}) =
+	LineRecognizer(collect(Any, layers), labels, model.height, model.channels, output_labels(model.vgsl, length(labels)),
 		model.metadata, model.file, model.prefix, model.biases)

@@ -24,7 +24,7 @@ Pkg.add(url="https://github.com/Trumpingtons/HistoricalATR.jl")
 ```julia
 using HistoricalATR
 
-segmenter = load_segmenter(:kraken_default)  # downloaded the first time, then kept
+segmenter = load_segmenter(:default_segmentation)  # downloaded the first time, then kept
 image = read_image("folio_12r.jpg")
 s = segment(segmenter, image; path = "folio_12r.jpg")
 write_alto("folio_12r.alto.xml", s)

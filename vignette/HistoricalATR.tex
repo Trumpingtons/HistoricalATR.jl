@@ -109,7 +109,7 @@ a page image alone is segmented first:
 {\small\begin{verbatim}
 using HistoricalATR
 
-segmenter = load_segmenter(:kraken_default)
+segmenter = load_segmenter(:default_segmentation)
 image = read_image("folio_12r.jpg")
 s = segment(segmenter, image; path = "folio_12r.jpg")
 write_alto("folio_12r.alto.xml", s)
@@ -603,7 +603,7 @@ texts as before. ketos, with one epoch on two Czech pages, wrote a model without
 
 \nmsection{Models of other kinds}
 \fn{recognize}, \fn{fine\_tune} and \fn{segment} work with any model that implements HistoricalATR's interface.
-Kraken's models, from either of its formats, are \fn{KrakenRecognizer} and \fn{KrakenSegmenter}.
+Kraken's models, from either of its formats, are \fn{LineRecognizer} and \fn{BaselineSegmenter}.
 
 \begin{valuetable}{@{}P{38mm} L@{}}
 Function & What the model provides \\ \midrule

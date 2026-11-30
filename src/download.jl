@@ -14,21 +14,21 @@ const MODELS = Dict(
 		"https://zenodo.org/api/records/21488839/files/catmus-medieval-1.6.0.mlmodel/content",
 		"catmus-medieval-1.6.0.mlmodel",
 		"227d10f15a936c2492105b7796a6152647c742f248af117856f417008eadbc9c"),
-	# Kraken's default segmentation model, as Kraken 7.2 ships it, the file blla.mlmodel (Apache 2.0)
-	:kraken_default => PublishedModel(
+	# The default segmentation model, as Kraken 7.2 ships it, the file blla.mlmodel (Apache 2.0)
+	:default_segmentation => PublishedModel(
 		"https://raw.githubusercontent.com/mittagessen/kraken/7.2/kraken/blla.mlmodel",
 		"blla.mlmodel",
 		"a3ccc7309fe8df62d1cbd372706edc73db6a2a32806e3758522ed8528a734073"),
 )
 
 # Earlier names of the published models, which still load them
-const MODEL_ALIASES = Dict(:blla => :kraken_default)
+const MODEL_ALIASES = Dict(:blla => :default_segmentation, :kraken_default => :default_segmentation)
 
 """
 	model_path(name::Symbol) -> String
 
-The path of the published model `name` (`:catmus_medieval` or `:kraken_default`, also loaded by its earlier name
-`:blla`), downloaded the first time it is asked for into HistoricalATR's scratch space and checked against its SHA-256
+The path of the published model `name` (`:catmus_medieval` or `:default_segmentation`, also loaded by its earlier names
+`:blla` and `:kraken_default`), downloaded the first time it is asked for into HistoricalATR's scratch space and checked against its SHA-256
 checksum.
 """
 function model_path(name::Symbol)
@@ -49,16 +49,16 @@ function model_path(name::Symbol)
 end
 
 """
-	load_model(name::Symbol) -> KrakenRecognizer
+	load_model(name::Symbol) -> LineRecognizer
 
 The published model `name` (`:catmus_medieval`), downloaded the first time.
 """
 load_model(name::Symbol) = load_model(model_path(name))
 
 """
-	load_segmenter(name::Symbol) -> KrakenSegmenter
+	load_segmenter(name::Symbol) -> BaselineSegmenter
 
-The published segmentation model `name` (`:kraken_default`, Kraken's default segmentation model), downloaded the first
+The published segmentation model `name` (`:default_segmentation`, the default segmentation model), downloaded the first
 time.
 """
 load_segmenter(name::Symbol) = load_segmenter(model_path(name))

@@ -58,7 +58,7 @@ end
 	model_specification(name::Symbol)
 
 The architecture of the Kraken model saved at `path`, a Core ML (`.mlmodel`) or safetensors (`.safetensors`) file, or
-of the published model `name` (`:catmus_medieval`, `:kraken_default`), read without building its network or loading
+of the published model `name` (`:catmus_medieval`, `:default_segmentation`), read without building its network or loading
 its weights into it: its `task`, `"recognition"` or `"segmentation"`; its VGSL specification, `vgsl`; the `height` its
 input is scaled to (0 for none) and its `channels`; its `layers`, each with its block of the specification (`vgsl`),
 what it computes (`layer`), and whether HistoricalATR computes it (`computed`); and for a recognition model its

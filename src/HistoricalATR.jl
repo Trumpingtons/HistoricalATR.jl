@@ -27,7 +27,7 @@ import Scratch
 import SHA
 import UUIDs
 
-export AbstractRecognizer, AbstractSegmenter, KrakenRecognizer, KrakenSegmenter
+export AbstractRecognizer, AbstractSegmenter, LineRecognizer, BaselineSegmenter
 export Character, load_model, probabilities, decode, transcription, cut_line, prepare_line
 export TextLine, Page, Prediction, read_page, page_files, read_image, recognize, write_predictions, model_path
 export word_colours, ink_colour, cut_columns, ink_colours

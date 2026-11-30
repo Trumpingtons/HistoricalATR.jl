@@ -226,7 +226,7 @@ end
 	end
 
 	@testset "The network of Kraken's default segmentation model on a drawn page as PyTorch computes it with one thread" begin
-		model = load_segmenter(:kraken_default)
+		model = load_segmenter(:default_segmentation)
 		network = FIXTURES["network"]
 		input, _ = HistoricalATR.segmentation_input(model, read_image(joinpath(DATA, FIXTURES["page"])))
 		output = HistoricalATR.network_output(model, input)
@@ -239,7 +239,7 @@ end
 	end
 
 	@testset "lines and regions on drawn maps, and their ALTO and PAGE files, as Kraken finds and writes them" begin
-		model = load_segmenter(:kraken_default)
+		model = load_segmenter(:default_segmentation)
 		case = FIXTURES["segment"]
 		stacked = read_image(joinpath(DATA, case["maps"]))[1, :, :]
 		width, height = size(stacked, 1), size(stacked, 2) ÷ 4

@@ -13,7 +13,7 @@ step_position(model::AbstractRecognizer, cut::Array{UInt8, 3}, steps::Integer, s
 	clamp(round(Int, (step - 1) * size(cut, 2) / steps), 0, size(cut, 2) - 1)
 
 # Kraken's `_scale_val`: the step scaled to the network's input, less its padding of 16 columns, scaled to the line image
-function step_position(model::KrakenRecognizer, cut::Array{UInt8, 3}, steps::Integer, step::Integer)
+function step_position(model::LineRecognizer, cut::Array{UInt8, 3}, steps::Integer, step::Integer)
 	width, height = size(cut, 2), size(cut, 3)
 	padded = trunc(Int, width * model.height / height) + 32
 	net_scale, in_scale = padded / steps, width / (padded - 32)

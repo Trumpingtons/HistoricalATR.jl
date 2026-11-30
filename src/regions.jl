@@ -242,7 +242,7 @@ The lines and regions of the page `image` from the output `output` of the networ
 page as `segmentation_input` prepared it (`prepared`): the output upsampled to the resized page and turned into
 probabilities, one map for each class, then read as `segment_maps` reads them.
 """
-function segment_output(model::KrakenSegmenter, output::Array{Float32, 3}, prepared::NamedTuple, image::Array{UInt8, 3};
+function segment_output(model::BaselineSegmenter, output::Array{Float32, 3}, prepared::NamedTuple, image::Array{UInt8, 3};
 		path::AbstractString = "", text_direction::AbstractString = "horizontal-lr")
 	maps = heatmaps(output, size(prepared.scaled)...)
 	segment_maps(model, maps, prepared.scaled, size(image, 2), size(image, 3); path, text_direction)
@@ -252,7 +252,7 @@ end
 The lines and regions of `segment` from the network's maps `maps` (width, height, class, at the scale of the resized
 page) and the resized page in grey `scaled`, for a page of `page_width` by `page_height` pixels.
 """
-function segment_maps(model::KrakenSegmenter, maps::Array{Float32, 3}, scaled::Matrix{UInt8}, page_width::Int, page_height::Int;
+function segment_maps(model::BaselineSegmenter, maps::Array{Float32, 3}, scaled::Matrix{UInt8}, page_width::Int, page_height::Int;
 		path::AbstractString = "", text_direction::AbstractString = "horizontal-lr")
 	text_direction in ("horizontal-lr", "horizontal-rl", "vertical-lr", "vertical-rl") ||
 		throw(ArgumentError("The text direction is \"horizontal-lr\", \"horizontal-rl\", \"vertical-lr\" or \"vertical-rl\", not \"$(text_direction)\"."))

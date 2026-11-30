@@ -487,7 +487,7 @@ every one has two shades only, else `L`), the line images of today's line extrac
 specification, as Kraken 7.2 keeps them in its metadata too. The parameters of the earlier training (`hyper_params`) are
 kept, with the normalization of its texts.
 """
-function trained_metadata(model::KrakenRecognizer, epochs, lines::Vector{TrainingLine})
+function trained_metadata(model::LineRecognizer, epochs, lines::Vector{TrainingLine})
 	out = copy(model.metadata)
 	out["metrics"] = Any[Any[e.epoch - 1, Dict{String, Any}("val_accuracy" => e.accuracy, "val_word_accuracy" => e.word_accuracy,
 		"val_metric" => e.accuracy)] for e in epochs]
@@ -501,15 +501,15 @@ function trained_metadata(model::KrakenRecognizer, epochs, lines::Vector{Trainin
 end
 
 """`model` with Kraken's metadata of a model it has trained (`trained_metadata`)."""
-record_training(model::KrakenRecognizer, epochs, lines::Vector{TrainingLine}) =
-	KrakenRecognizer(model.layers, model.codec, model.height, model.channels, model.vgsl,
+record_training(model::LineRecognizer, epochs, lines::Vector{TrainingLine}) =
+	LineRecognizer(model.layers, model.codec, model.height, model.channels, model.vgsl,
 		trained_metadata(model, epochs, lines), model.file, model.prefix, model.biases)
 
 """The codec of `model` as Kraken saves it, each text with its label (the blank, label 0, has none)."""
-codec_map(model::KrakenRecognizer) = Dict(code => [label - 1] for (label, code) in enumerate(model.codec) if !isempty(code))
+codec_map(model::LineRecognizer) = Dict(code => [label - 1] for (label, code) in enumerate(model.codec) if !isempty(code))
 
 """The Unicode normalization of the texts `model` was trained on, from its metadata, or `nothing`."""
-function default_normalization(model::KrakenRecognizer)
+function default_normalization(model::LineRecognizer)
 	parameters = get(model.metadata, "hyper_params", nothing)
 	parameters === nothing && return nothing
 	form = get(parameters, "normalization", nothing)

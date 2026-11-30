@@ -19,7 +19,7 @@ model = load_model(:catmus_medieval)
 write_model_summary("catmus_medieval.model.json", model; name = "CATMuS Medieval 1.6.2")
 ```
 """
-function write_model_summary(path::AbstractString, model::KrakenRecognizer; name::AbstractString = "")
+function write_model_summary(path::AbstractString, model::LineRecognizer; name::AbstractString = "")
 	write(path, JSON.json(model_summary(model, name)))
 	path
 end
@@ -35,17 +35,17 @@ the height it scales pages to, so the height of each layer's output is that of t
 divide it.
 
 ```julia
-segmenter = load_segmenter(:kraken_default)
-write_model_summary("kraken_default_segmentation.model.json", segmenter; name = "Kraken's Default Segmentation Model")
+segmenter = load_segmenter(:default_segmentation)
+write_model_summary("default_segmentation.model.json", segmenter; name = "Default Segmentation Model")
 ```
 """
-function write_model_summary(path::AbstractString, model::KrakenSegmenter; name::AbstractString = "")
+function write_model_summary(path::AbstractString, model::BaselineSegmenter; name::AbstractString = "")
 	write(path, JSON.json(model_summary(model, name)))
 	path
 end
 
 """The description of `model` that `write_model_summary` writes, as a dictionary."""
-function model_summary(model::KrakenRecognizer, name::AbstractString)
+function model_summary(model::LineRecognizer, name::AbstractString)
 	layers = layers_summary(model.layers, model.height, model.channels, 512)
 	labels = [label_summary(index - 1, text) for (index, text) in enumerate(model.codec)]
 	Dict("name" => name, "model_type" => "recognition", "vgsl" => model.vgsl,
@@ -53,7 +53,7 @@ function model_summary(model::KrakenRecognizer, name::AbstractString)
 		"layers" => layers, "weights" => sum(layer -> layer["weights"], layers; init = 0), "labels" => labels)
 end
 
-function model_summary(model::KrakenSegmenter, name::AbstractString)
+function model_summary(model::BaselineSegmenter, name::AbstractString)
 	layers = layers_summary(model.layers, model.height, model.channels, 64)
 	classes = [Dict("group" => group, "name" => class, "channel" => channel)
 		for group in ("aux", "baselines", "regions") if haskey(model.class_mapping, group)
