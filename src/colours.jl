@@ -151,3 +151,34 @@ function word_colours(model::AbstractRecognizer, cut::Array{UInt8, 3}, steps::In
 	measure()
 	colours
 end
+
+"""
+	ink_colours(model, page, predictions; red_share = 0.5) -> Vector{Prediction}
+
+The `predictions` that `model` read on the lines of `page` (`recognize` with `colours = false`), each with the colour
+of the ink of its words, measured on the page image in colour as `recognize` measures it by default (`word_colours`):
+each line is cut out of the image again, as for reading it, and its words measured on the columns where the network
+read their characters, without reading the line again. A word is red when at least `red_share` of its ink is red. A
+line not read, or a page in grey, keeps `:none`. The lines are measured on Julia's threads.
+"""
+function ink_colours(model::AbstractRecognizer, page::Page, predictions::AbstractVector{Prediction}; red_share::Real = 0.5)
+	length(predictions) == length(page.lines) || throw(ArgumentError("$(length(predictions)) predictions for $(length(page.lines)) lines"))
+	0 < red_share <= 1 || throw(ArgumentError("red_share is above 0 and at most 1, not $red_share."))
+	image = read_image(page.image)
+	coloured = Vector{Prediction}(undef, length(predictions))
+	Threads.@threads :dynamic for i in eachindex(predictions)
+		p, line = predictions[i], page.lines[i]
+		inks = fill(:none, length(p.characters))
+		if p.steps > 0 && size(image, 1) == 3 && line.boundary !== nothing
+			cut = try
+				cut_line(image, line.baseline, line.boundary)
+			catch error
+				error isa ArgumentError || rethrow()
+				nothing
+			end
+			cut === nothing || (inks = word_colours(model, cut, p.steps, p.characters; red_share))
+		end
+		coloured[i] = Prediction(p.id, p.text, p.characters, inks, p.positions, p.steps)
+	end
+	coloured
+end

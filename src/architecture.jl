@@ -1,0 +1,102 @@
+# The architecture of a Kraken model read from its file without building its network: its VGSL specification, each
+# of its layers with what it computes, and its alphabet or the kinds of object it finds.
+
+const VGSL_ACTIVATIONS = Dict("r" => "ReLU", "t" => "tanh", "s" => "sigmoid", "l" => "no activation", "lr" => "leaky ReLU",
+	"m" => "softmax")
+
+"""
+Whether HistoricalATR computes the parsed VGSL block `block`, as `load_model` and `load_segmenter` build it: a
+convolution neither transposed nor dilated, with ReLU, tanh, sigmoid or no activation; max-pooling, reshape, group
+normalisation and dropout; a bidirectional LSTM, neither summarising nor legacy; and the outputs of labels with the CTC
+loss (`O1c`) and of maps (`O2l`).
+"""
+function vgsl_computed(block::VGSLBlock)
+	p = block.parameters
+	block.kind === :conv && return !p.transposed && p.dilation == (1, 1) && haskey(CONV_ACTIVATIONS, p.activation)
+	block.kind === :lstm && return p.type == "L" && p.direction == "b" && !p.summarize && !p.legacy
+	block.kind === :output && return (p.dim == 1 && p.activation == "c" && !p.augmented) || (p.dim == 2 && p.activation == "l")
+	block.kind in (:maxpool, :reshape, :groupnorm, :dropout)
+end
+
+"""What the block `block` of a VGSL specification computes, in words, and whether HistoricalATR computes it."""
+function vgsl_layer(block::AbstractString)
+	parsed = try
+		only(vgsl_blocks("[1,1,0,1 $(block)]", "the specification"))
+	catch
+		nothing
+	end
+	computed = parsed !== nothing && vgsl_computed(parsed)
+	described = if (m = match(r"^C(?<trans>T)?(?<nl>lr|s|t|r|l|m)(\{\w+\})?(?<kh>\d+),(?<kw>\d+),(?<out>\d+)(,(?<sh>\d+),(?<sw>\d+))?(,(?<dh>\d+),(?<dw>\d+))?", block)) !== nothing
+		stride = m[:sh] === nothing || (m[:sh] == "1" && m[:sw] == "1") ? "" : ", stride $(m[:sh]) by $(m[:sw])"
+		dilation = m[:dh] === nothing || (m[:dh] == "1" && m[:dw] == "1") ? "" : ", dilation $(m[:dh]) by $(m[:dw])"
+		"$(m[:trans] === nothing ? "Convolution" : "Transposed convolution") of $(m[:out]) filters of $(m[:kh]) by $(m[:kw])$(stride)$(dilation), " *
+			VGSL_ACTIVATIONS[m[:nl]]
+	elseif (m = match(r"^Mp(\{\w+\})?(?<kh>\d+),(?<kw>\d+)", block)) !== nothing
+		"Max-pooling over windows of $(m[:kh]) by $(m[:kw])"
+	elseif (m = match(r"^Do(\{\w+\})?(?<p>(\d+(\.\d*)?|\.\d+))?(,(?<dim>\d+))?", block)) !== nothing
+		"Dropout, in training only, probability $(something(m[:p], "0.5"))$(m[:dim] == "2" ? ", whole channels" : "")"
+	elseif (m = match(r"^S(\{\w+\})?(?<dim>\d+)\((?<a>\d+)x(?<b>\d+)\)(?<high>\d+),(?<low>\d+)", block)) !== nothing
+		"Reshape: dimension $(m[:dim]) split into $(m[:a]) by $(m[:b]) and folded into dimensions $(m[:high]) and $(m[:low])"
+	elseif (m = match(r"^(?<type>L|G)(?<dir>f|r|b)(?<dim>x|y)(?<sum>s)?(?<legacy>c|o)?(\{\w+\})?(?<out>\d+)", block)) !== nothing
+		kind = m[:type] == "L" ? "LSTM" : "GRU"
+		direction = Dict("f" => "Forward", "r" => "Backward", "b" => "Bidirectional")[m[:dir]]
+		along = m[:dim] == "x" ? "the width" : "the height"
+		"$(direction) $(kind) along $(along), $(m[:out]) units$(m[:dir] == "b" ? " in each direction" : "")$(m[:sum] === nothing ? "" : ", summarising")"
+	elseif (m = match(r"^Gn(\{\w+\})?(?<groups>\d+)", block)) !== nothing
+		"Group normalisation in $(m[:groups]) groups"
+	elseif (m = match(r"^O(\{\w+\})?(?<dim>2|1|0)(?<nl>l|s|c)(?<aug>a)?(?<out>\d+)", block)) !== nothing
+		m[:dim] == "1" && m[:nl] == "c" ? "Output: $(m[:out]) labels at each step, trained with the CTC loss" :
+			m[:dim] == "2" ? "Output: $(m[:out]) maps of the page" : "Output of $(m[:out]) values"
+	else
+		"A layer of a kind HistoricalATR does not read"
+	end
+	return (vgsl = String(block), layer = described, computed = computed)
+end
+
+"""
+	model_specification(path) -> NamedTuple
+	model_specification(name::Symbol)
+
+The architecture of the Kraken model saved at `path`, a Core ML (`.mlmodel`) or safetensors (`.safetensors`) file, or
+of the published model `name` (`:catmus_medieval`, `:kraken_default`), read without building its network or loading
+its weights into it: its `task`, `"recognition"` or `"segmentation"`; its VGSL specification, `vgsl`; the `height` its
+input is scaled to (0 for none) and its `channels`; its `layers`, each with its block of the specification (`vgsl`),
+what it computes (`layer`), and whether HistoricalATR computes it (`computed`); and for a recognition model its
+`alphabet`, the text of each output label after the blank, in the order of the labels, or for a segmentation model its
+`classes`, the kinds of object it finds by group.
+"""
+function model_specification(path::AbstractString)
+	bytes = read(path)
+	if is_safetensors(bytes)
+		metadata, _ = read_safetensors(bytes, path)
+		models = JSON.parse(get(metadata, "kraken_meta", "{}"))
+		tasks = [task for (_, m) in models for task in something(get(m, "_tasks", nothing), Any[])]
+		task = "recognition" in tasks ? "recognition" : "segmentation" in tasks ? "segmentation" : error("$(path) holds no Kraken model.")
+		_, kraken = kraken_model(metadata, path, task)
+		vgsl = String(kraken["vgsl"])
+		codec = task == "recognition" && haskey(kraken, "codec") ? json_value(kraken["codec"]) : nothing
+		mapping = task == "segmentation" ? json_value(get(kraken, "class_mapping", Dict())) : nothing
+	else
+		user, meta, _, _ = read_kraken_file(path)
+		task = get(meta, "model_type", "recognition") in ("segmentation", ["segmentation"]) ? "segmentation" : "recognition"
+		vgsl = String(user["vgsl"])
+		codec = task == "recognition" && haskey(user, "codec") ? JSON.parse(user["codec"]) : nothing
+		mapping = task == "segmentation" ? json_value(get(meta, "class_mapping", Dict())) : nothing
+	end
+	height, _, channels = input_shape(vgsl, path)
+	spec = strip(vgsl)
+	blocks = split(spec[2:end - 1], ' '; keepempty = false)[2:end]
+	alphabet = String[]
+	if codec !== nothing
+		labels = fill("", maximum(maximum, values(codec)) + 1)
+		for (code, label) in codec
+			labels[first(label) + 1] = code
+		end
+		alphabet = labels[2:end]
+	end
+	classes = mapping === nothing ? Dict{String, Vector{String}}() :
+		Dict{String, Vector{String}}(String(group) => sort!([String(k) for k in keys(names)]) for (group, names) in mapping)
+	return (task = task, vgsl = vgsl, height = height, channels = channels, layers = vgsl_layer.(blocks), alphabet = alphabet, classes = classes)
+end
+
+model_specification(name::Symbol) = model_specification(model_path(name))

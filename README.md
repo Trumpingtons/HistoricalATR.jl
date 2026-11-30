@@ -8,6 +8,7 @@ Python. HistoricalATR does what Kraken 7.2 does:
 - **Recognition:** with a Kraken model, such as CATMuS Medieval for manuscripts or CATMuS-Print for printed
   books, it reads each line's text.
 - **Ground truth:** it cuts a transcription without line breaks into a page's lines, for its ALTO or PAGE file.
+- **Evaluation:** it measures the text read against a ground truth, by its character and word error rates.
 - **Fine-tuning:** it trains a recognition model further on transcribed pages, as `ketos train -i` does, and saves it
   for Kraken.
 

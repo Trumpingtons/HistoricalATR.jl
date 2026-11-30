@@ -34,8 +34,9 @@ end
 The text read on a line: the line's `id`, the `text` and its `characters`, empty when the line could not be read, and
 the colour of the ink of each character on the page, `colours`: `:red`, `:black`, or `:struck` for black ink struck
 through with a red line, measured word by word (`word_colours`), or `:none` for a space, a word with too little ink to
-tell, a page in grey, or a line read without `colours`; and `positions`, where each character starts and ends along
-the line's baseline, in pixels, as Kraken places it (`step_position`), empty when not known.
+tell, a page in grey, or a line read without `colours`; `positions`, where each character starts and ends along
+the line's baseline, in pixels, as Kraken places it (`step_position`), empty when not known; and `steps`, the number of
+steps of the network's output along the line, by which `ink_colours` measures the ink of its words, 0 when not known.
 """
 struct Prediction
 	id::String
@@ -43,7 +44,11 @@ struct Prediction
 	characters::Vector{Character}
 	colours::Vector{Symbol}
 	positions::Vector{NTuple{2, Int}}
+	steps::Int
 end
+
+Prediction(id::AbstractString, text::AbstractString, characters::Vector{Character}, colours::Vector{Symbol},
+	positions::Vector{NTuple{2, Int}}) = Prediction(id, text, characters, colours, positions, 0)
 
 Prediction(id::AbstractString, text::AbstractString, characters::Vector{Character}, colours::Vector{Symbol}) =
 	Prediction(id, text, characters, colours, NTuple{2, Int}[])
@@ -106,7 +111,7 @@ orders. `base_direction` is the direction of a line where its characters do not 
 or `nothing`, Kraken's `auto`, that of its first strong character. With `colours`, beyond Kraken, each word read on a
 page in colour is given the colour of its ink, red (rubrication) or black, or struck for black ink struck through with
 a red line (a correction), measured on the line image in colour (`word_colours`), red when at least `red_share` of its
-ink is red. A line the model cannot read gives an empty
+ink is red; with `colours = false`, `ink_colours` measures them afterwards. A line the model cannot read gives an empty
 prediction. With a `page` or the `path`
 of its ALTO or PAGE file, the lines of that page, on its image. The lines are read on Julia's threads.
 """
@@ -122,7 +127,7 @@ function recognize(model::AbstractRecognizer, image::Array{UInt8, 3}, lines::Abs
 			fill(:none, length(characters))
 		positions = seen === nothing ? NTuple{2, Int}[] :
 			[(step_position(model, seen.cut, seen.steps, c.first), step_position(model, seen.cut, seen.steps, c.last)) for c in characters]
-		predictions[i] = Prediction(lines[i].id, transcription(characters), characters, inks, positions)
+		predictions[i] = Prediction(lines[i].id, transcription(characters), characters, inks, positions, seen === nothing ? 0 : seen.steps)
 	end
 	predictions
 end

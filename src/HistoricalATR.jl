@@ -30,10 +30,11 @@ import UUIDs
 export AbstractRecognizer, AbstractSegmenter, KrakenRecognizer, KrakenSegmenter
 export Character, load_model, probabilities, decode, transcription, cut_line, prepare_line
 export TextLine, Page, Prediction, read_page, page_files, read_image, recognize, write_predictions, model_path
-export word_colours, ink_colour, cut_columns
+export word_colours, ink_colour, cut_columns, ink_colours
 export load_segmenter, Segmentation, Region, segment, write_alto, write_page_xml
 export AlignedLine, align_text, write_texts, PRINT_EQUIVALENTS
-export ctc_loss, ctc_gradient, fine_tune, save_model, write_model_summary
+export ctc_loss, ctc_gradient, fine_tune, save_model, write_model_summary, model_specification
+export error_rates, write_comparison, write_tex
 # the gradient of fine_tune and ctc_gradient (`backend`), from ADTypes: HistoricalATR's own backward pass or an
 # automatic differentiation
 using ADTypes: NoAutoDiff, AutoEnzyme, AutoMooncake
@@ -64,5 +65,8 @@ include("augment.jl")
 include("training.jl")
 include("save.jl")
 include("summary.jl")
+include("architecture.jl")
+include("evaluation.jl")
+include("tex.jl")
 
 end

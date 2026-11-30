@@ -87,12 +87,14 @@ both keep their licences.
 \nmsection{From a page image to its text}
 \begin{valuetable}{@{}P{25mm} P{40mm} L@{}}
 Step & Function & What it computes \\ \midrule
+Architecture & \fn{model\_specification}, \fn{model\_path} & A model's layers read from its file without building its network: its task, its VGSL specification, each layer with what it computes and whether HistoricalATR computes it, and its alphabet or the kinds of object it finds; and the file of a published model, downloaded once \\
 Models & \fn{load\_segmenter}, \fn{load\_model} & The two models, downloaded once, Kraken's default segmentation model (\fn{:kraken\_default}) from Kraken's repository (5 MB) and CATMuS Medieval (\fn{:catmus\_medieval}) from Zenodo (16 MB), each checked by its SHA-256 checksum; \fn{load\_model} with a path reads any Kraken recognition model, from a Core ML or safetensors file \\
 Lines & \fn{segment}, \fn{write\_alto}, \fn{write\_page\_xml} & The text lines and regions of a page image, each line with its baseline and outline, in reading order, written to an ALTO or PAGE file as Kraken writes it \\
 Page file & \fn{read\_page}, \fn{read\_image}, \fn{page\_files} & The image and text lines of an ALTO or PAGE file, each with its baseline, outline and transcription, as Kraken's \texttt{XMLPage} reads them (the image also found in the folder above), and the pages of a document, a file or the files of a folder in the order of their names, digits taken as numbers \\
 Line image & \fn{cut\_line}, \fn{prepare\_line} & Each line cut out along its outline, straightened along its baseline, in grey, scaled to the model's height and padded, as the network's input \\
 Text & \fn{probabilities}, \fn{decode}, \fn{recognize}, \fn{write\_predictions} & The network's probability of each label at each column, the greedy CTC decoding, the text of every line of a page, read on Julia's threads, and a JSON file of the lines and the text read \\
-Ink & \fn{word\_colours}, \fn{ink\_colour}, \fn{cut\_columns}, \fn{write\_texts} & The colour of the ink of each word of a line, red, black or struck through in red, measured on the line image in colour, the columns of the line image under steps of the network, and the text read written word by word into the page's ALTO or PAGE file, with the styles of red and struck words \\
+Ink & \fn{word\_colours}, \fn{ink\_colour}, \fn{ink\_colours}, \fn{cut\_columns}, \fn{write\_texts}, \fn{write\_tex} & The colour of the ink of each word of a line, red, black or struck through in red, measured on the line image in colour, while the line is read or afterwards for a whole page, the columns of the line image under steps of the network, and the text read written word by word into the page's ALTO or PAGE file, with the styles of red and struck words, or into a LaTeX file \\
+Evaluation & \fn{error\_rates}, \fn{write\_comparison} & The character and word error rates of a text read against its ground truth, and a JSON file of each page's text read beside its ground truth, aligned character by character, what differs marked \\
 Ground truth & \fn{align\_text}, \fn{write\_texts} & A transcription of a page without its line breaks, such as an edition's or a keyboarded text, cut into the page's lines by aligning it with a model's readings, and the lines' texts written into the page's ALTO or PAGE file \\
 Loss & \fn{ctc\_loss}, \fn{ctc\_gradient} & The CTC loss of Kraken's training on a batch of prepared lines and their transcriptions, and its gradient with respect to every weight of the network \\
 Training & \fn{fine\_tune}, \fn{save\_model} & The model trained further on transcribed pages, as \texttt{ketos train -i} trains it, with a report of its epochs, and saved as a Kraken model file, safetensors or Core ML \\
@@ -281,7 +283,17 @@ Structure & Layers in series (\texttt{[...]}) & Parallel blocks (\texttt{(...)})
   (\texttt{I}), wav2vec 2.0 (\texttt{W}) \\
 \end{valuetable}
 \noindent Most Kraken models are trained with Kraken's default specifications and are read; models of a VGSL of
-their own, or of another program than Kraken, are not.
+their own, or of another program than Kraken, are not. \fn{model\_specification} tells which before a model is
+loaded: it reads the file's VGSL specification and alphabet, or kinds of object, without building the network, and
+gives each layer, a block of the specification, with what it computes in words and whether HistoricalATR computes it.
+{\small\begin{verbatim}
+spec = model_specification(:catmus_medieval)
+spec.vgsl                                  # the specification, a block to a layer
+all(layer -> layer.computed, spec.layers)  # true: HistoricalATR computes every layer
+text = Base.Unicode.normalize(read("transcription.txt", String), :NFD)
+setdiff(Set(text), Set(join(spec.alphabet)))   # characters the model never reads
+\end{verbatim}
+}
 
 Reading a page runs the network forward only, and no automatic differentiation is involved. Fine-tuning needs the
 gradient of the loss with respect to every weight: by default (\texttt{backend = NoAutoDiff()}) it is computed by a
@@ -320,6 +332,11 @@ at least \texttt{red\_share} (0.5) of its ink is red. \fn{recognize} does this b
 A word of black ink is \texttt{:struck}, a correction, when at least 3\% of its ink is red, in a band across the letters
 that crosses at least half the columns of its black ink and is at most 0.3 of its height. The colour is measured on the
 image, not read: faded red, a colour cast, a red initial touching a word or a red underline can mislead it.
+\fn{ink\_colours} measures the same colours afterwards, for the predictions of \fn{recognize} with
+\texttt{colours = false}: it cuts each line out of the page image again, as for reading it, and measures its words on
+the columns where the network read their characters, held in each prediction's \texttt{steps}, without reading the
+line again, so that the text is read once and its colours measured with another \texttt{red\_share} as often as
+wanted; the colours are those \fn{recognize} gives.
 
 \fn{write\_texts} with the predictions writes the text read into the page's ALTO or PAGE file word by word, as Kraken
 writes a page it has read (\texttt{serialization.py} and its templates): each word and each run of spaces with its
@@ -333,6 +350,31 @@ word has \texttt{STYLE="strikethrough"}; in PAGE, the \texttt{Word} holds a \tex
 CATMuS Medieval, every word, space and character has Kraken's text, identifier, box and outline, and 6 of the 4,113 ALTO
 elements and 8 of the 10,187 PAGE elements differ only in the fourth digit of a confidence; both files validate against the ALTO 4.4 and
 PAGE 2019 schemas.
+
+\fn{write\_tex} writes the text read on the pages of a document into a LaTeX file for XeLaTeX or Tectonic, beyond
+Kraken: a section for each page, named after its image, a line of the page to a line, in NFC, so that a font draws a
+letter with its mark as one glyph where it has one; a word in red ink in red, and a word struck through in red struck
+through with a red line (the package \texttt{ulem}). The text is set in a font of one's choice, Junicode by default,
+and the characters it lacks in a supplement, as Pollis Medieval Supplement has the four characters of CATMuS
+Medieval's alphabet that Junicode~2 lacks; with \texttt{right\_to\_left}, each line is set from the right.
+
+\nmsection{Measuring the text read}
+\fn{error\_rates} gives the character error rate (CER) and word error rate (WER) of a text read against its ground
+truth, each a text or a vector of lines: the characters, or words, to insert, delete or replace to turn the text read
+into the ground truth, their Levenshtein distance, divided by the number of characters, or words, of the ground truth.
+Both texts are put in the same Unicode normalization form, NFD by default, as CATMuS Medieval writes, their runs of
+whitespace made one space and their lines joined by a space, so that the rates do not depend on where the lines were
+cut; this is how the competition of the test set below scores. \fn{write\_comparison} writes, for the pages of a
+document, each page's text read and its ground truth cut into runs that match the other text or not, aligned character
+by character at the least number of edits, a line break and a space counting as the same, with the rates of each page
+and of all the pages, the file Pollis's Transcription panel shows side by side.
+{\small\begin{verbatim}
+text_read = [p.text for p in recognize(model, page)]
+truth = [line.text for line in read_page("folio_12r.gt.xml").lines]
+rates = error_rates(text_read, truth)        # rates.cer, rates.wer
+write_comparison("comparison.json", [("folio_12r.jpg", text_read, truth)])
+\end{verbatim}
+}
 
 \nmsection{Ground truth from a transcription}
 A page is often transcribed already, in an edition or a keyboarded text, but without its line breaks. \fn{align\_text}
@@ -690,6 +732,75 @@ Saved by \fn{save\_model} as a Core ML file, the fine-tuned model is read by Kra
 and the metadata of its training, and Kraken reads the 191 lines that Kraken's default segmentation model finds on pages 9, 37, 141, 306 and 478
 with the same text as HistoricalATR, on every line.
 
+\nmsection{Glossary}
+{\small
+\begin{description}[leftmargin=0pt, itemsep=2pt, parsep=0pt, font=\bfseries]
+\item[Activation] The function applied to each value a layer computes, such as ReLU, which keeps a positive value and sets a negative one to zero; each convolution of CATMuS Medieval is followed by ReLU.
+\item[AdamW] The optimiser of fine-tuning: the step of Adam (\nmcite{kingma2015}{Kingma and Ba (2015)}), scaled for each weight by running averages of its gradients and of their squares, with a weight decay applied to the weights directly (\nmcite{loshchilov2019}{Loshchilov and Hutter (2019)}).
+\item[ALTO] Analyzed Layout and Text Object, an XML schema for the text read on a digitised page and its layout: the page, its blocks, lines and words, each with its place on the image. It was made in the European project METAe and is kept by an editorial board with the Library of Congress; libraries use it for the text of the pages they digitise. HistoricalATR.jl reads and writes ALTO with its coordinates in pixels.
+\item[Architecture] The layers of a neural network, their kinds, sizes and order, before any training; Kraken writes it in VGSL. Two models of one architecture differ only in their weights.
+\item[Automatic differentiation] The computation of the gradient of a function by the computer, from the code that computes the function. Enzyme and Mooncake do it in Julia (\nmcite{moses2020}{Moses and Churavy (2020)}); HistoricalATR.jl computes the gradient by default with a backward pass written for each of its layers.
+\item[Automatic text recognition (ATR)] The reading of the text in images by computer. Optical character recognition (OCR) is the older name, first for printed text, and handwritten text recognition (HTR) the name for handwriting; ATR covers both.
+\item[Baseline] The line on which the letters of a text line stand, below which only descenders, such as those of p and q, reach; given as a few points on the page image.
+\item[Baseline layout analysis] Segmentation that finds each text line by its baseline first, and then its outline (\nmcite{kiessling2020}{Kiessling (2020)}). Kraken's code for it is \texttt{blla.py}, after which the file of its default segmentation model, \texttt{blla.mlmodel}, is named.
+\item[Batch] The lines on which fine-tuning computes the loss and its gradient before each change to the weights.
+\item[Bidirectional LSTM] Two LSTM layers over the same sequence, one reading it forwards and one backwards, their outputs side by side, so that each step sees what comes before it and after it. CATMuS Medieval has three, along the width of the line.
+\item[Blank] The label of CTC that stands for no character at a step; label 0 of a Kraken recognition model.
+\item[BLAS] Basic Linear Algebra Subprograms, the standard library of products of vectors and matrices, which Julia calls for its products of matrices.
+\item[CATMuS] Consistent Approaches to Transcribing ManuScripts: shared guidelines for transcribing manuscripts in Latin script, datasets transcribed by them (\nmcite{clerice2024}{Clérice and 17 coauthors (2024)}), and recognition models trained on these, such as CATMuS Medieval (\nmcite{pinche2026}{Pinche and 13 coauthors (2026)}).
+\item[Character error rate (CER)] The number of characters to insert, delete or replace to turn the text read into the ground truth, their edit or Levenshtein distance, divided by the number of characters of the ground truth.
+\item[Codec] A recognition model's alphabet: the text that each label of the network's output stands for.
+\item[Confidence] The probability that the recognition model gives to the character it reads, at the step where it reads it.
+\item[Convolution] A layer that slides small filters over an image, each giving at every position how closely the pixels under it match its pattern, such as a stroke or a curve. A network of such layers is a convolutional neural network (CNN); the first layers of both models the Transcription panel runs are convolutions.
+\item[Core ML] Apple's file format for trained models, \texttt{.mlmodel}, Kraken's format for models until safetensors became its default, which it still reads and writes.
+\item[CTC] Connectionist temporal classification, a loss for training a network to read a sequence, such as a line, without knowing where each character lies in it: the network gives at each step a probability for each label and for the blank, and the loss counts every way of placing the transcription along the steps (\nmcite{graves2006}{Graves, Fernández, Gomez and Schmidhuber (2006)}).
+\item[Dropout] In training, a layer that sets values, or whole channels, to zero at random, so that the network does not rely on any one of them; it changes nothing when the model reads.
+\item[Epoch] One pass of training over all the training lines.
+\item[eScriptorium] An open-source web platform for transcribing documents, from the École Pratique des Hautes Études in Paris, which segments and reads pages with Kraken and exports ALTO and PAGE files.
+\item[Fine-tuning] The training of a model already trained, on new lines, such as a few transcribed pages of one manuscript, from its weights rather than from random ones: \texttt{ketos train -i} in Kraken, \texttt{fine\_tune} in HistoricalATR.jl.
+\item[GEOS] A library of plane geometry, written in C++, which Kraken calls through Shapely and HistoricalATR.jl through LibGEOS.jl, for the outlines of the lines.
+\item[Gradient] How fast the loss changes with each weight, which says in which direction to change the weights to lower the loss; fine-tuning computes it with a backward pass through the layers, from the last to the first.
+\item[Graphematic transcription] A transcription of the letters and signs as they are written, abbreviations not expanded, each mark a character of its own, as the CATMuS guidelines transcribe.
+\item[Greedy decoding] The reading of the network's output by taking at each step the label of highest probability, merging repeats and leaving out blanks.
+\item[Ground truth] The transcription of a page's lines, checked by people, on which a model is trained or against which it is measured; usually in ALTO or PAGE files, with the baseline and outline of each line.
+\item[Group normalisation] A layer that rescales the channels of an image, in groups, to a mean of 0 and a variance of 1, and then by factors learned in training; Kraken's default segmentation model has six.
+\item[ketos] Kraken's command-line program for training, fine-tuning and testing models.
+\item[Kraken] An open-source program, in Python on PyTorch, for the automatic text recognition of historical documents and of scripts other than Latin (\nmcite{kiessling2019}{Kiessling (2019)}): it segments pages, reads their lines with recognition models, and trains models with ketos. HistoricalATR.jl follows its version 7.2.
+\item[Kraken's default segmentation model] The trained network with which Kraken finds text lines unless it is given another; its file, \texttt{blla.mlmodel} (5 MB), is published with Kraken under the Apache 2.0 licence.
+\item[Label] One of the outputs of a recognition network at each step, standing for a character of the codec, or for the blank.
+\item[Lanczos filtering] A way of resizing an image in which each new pixel is computed from the old pixels around it; Kraken scales the line images with Pillow's, and HistoricalATR.jl computes it as Pillow does.
+\item[Layer] One stage of a neural network, such as a convolution or an LSTM, which computes its output from the output of the stage before it.
+\item[Learning rate] How far the weights move at each step of training, in the direction the optimiser gives.
+\item[Line image] The image of one text line, cut out of the page along its outline, straightened along its baseline and scaled to the height the recognition model reads, 120 pixels for CATMuS Medieval.
+\item[Loss] A number that measures how far a network's output is from the ground truth; training changes the weights to lower it. Recognition models are trained with the CTC loss.
+\item[LSTM] Long short-term memory, a recurrent layer that reads a sequence one step at a time and keeps a memory, which gates decide, at each step, to keep, to forget or to add to (\nmcite{hochreiter1997}{Hochreiter and Schmidhuber (1997)}). In a recognition model, it lets the reading at one column of a line use what lies in the columns around it.
+\item[Max-pooling] A layer that keeps the largest value in each small window of an image; over windows of 2 by 2, it halves the height and the width.
+\item[METS] Metadata Encoding and Transmission Standard, an XML schema, kept with the Library of Congress, that describes a digitised object, such as a manuscript or a book, as a whole: its files, such as the images of its pages and their ALTO files, their order, and its descriptive and structural metadata. Libraries often deliver METS and ALTO together.
+\item[Model] A trained neural network: its architecture, its weights and, for recognition, its codec, saved together in a model file, \texttt{.mlmodel} or \texttt{.safetensors}.
+\item[NFD] Unicode's Normalization Form D, decomposed: a letter with a mark, such as ā, is written as the letter followed by the combining mark. CATMuS Medieval reads in NFD.
+\item[NNlib.jl] Julia's library of neural-network functions, among them convolutions, pooling and activations, on which Flux.jl and Lux.jl are built.
+\item[Outline] The polygon around a text line that holds its letters, with their ascenders and descenders; the boundary polygon of ALTO and PAGE.
+\item[PAGE] Page Analysis and Ground-Truth Elements, an XML format for the layout and text of a page image, its regions, lines, words and characters, their reading order and their ground truth, made at the PRImA laboratory of the University of Salford (\nmcite{pletschacher2010}{Pletschacher and Antonacopoulos (2010)}).
+\item[Pillow] Python's library for reading and changing images, with which Kraken cuts and scales the line images.
+\item[PyTorch] The Python library for neural networks on which Kraken builds, runs and trains its models.
+\item[Reading order] The order in which the lines and regions of a page are read, such as the left column before the right one.
+\item[Recognition] The second step of automatic text recognition: the reading of the text of each line image, by a recognition model such as CATMuS Medieval.
+\item[Rubrication] The writing of words in red ink, by the scribe or a rubricator: a running title, the start of a chapter or section, the name of an authority cited.
+\item[safetensors] A file format for the numbers of a model, from Hugging Face, which holds data only and runs no code when it is read; Kraken 7.2's default format, \texttt{.safetensors}.
+\item[Segmentation] The first step of automatic text recognition: finding the text lines of a page image, the baseline and outline of each, the text regions and the reading order; also called layout analysis.
+\item[Softmax] The function that turns the scores of the labels at a step into probabilities that add up to one.
+\item[Step] A column of the network's output along a line: CATMuS Medieval gives one for every 8 columns of pixels of the line image, each with a probability for every label.
+\item[TEI] Text Encoding Initiative, a consortium that keeps Guidelines for encoding texts in XML, used for scholarly editions in the humanities. A transcription in TEI can mark the line breaks of a page, an abbreviation with its expansion, a word in red ink or a word struck through, beside the text itself.
+\item[Text region] An area of a page that holds text, such as a column or a note in the margin, within which the lines are put in reading order.
+\item[Transkribus] A platform for transcribing documents with automatic text recognition, run by the cooperative READ-COOP, which exports ALTO and PAGE files.
+\item[Unicode] The standard that numbers the characters of the world's scripts, each by a code point such as U+A751, the p with a stroke through its descender for \emph{per}.
+\item[VGSL] Variable-size Graph Specification Language, a short notation for the layers of a network, devised for the networks of the Tesseract OCR engine and used by Kraken: \texttt{Cr3,13,32}, for instance, is a convolution of 32 filters of 3 by 13 pixels with ReLU.
+\item[Weights] The numbers of a neural network that training sets: the values of its filters, of its gates and of its output layer. CATMuS Medieval has about four million.
+\item[Word error rate (WER)] The character error rate counted in words: the words to insert, delete or replace to turn the text read into the ground truth, divided by the number of words of the ground truth.
+\end{description}
+}
+
+
 \nmsection{References}
 {\footnotesize\raggedright\setlength{\parskip}{1pt}
 \nmref{chague2024}{Chagué, A. (2024). McCATMuS -- Transcription model for handwritten, printed and typewritten documents from the 16th century to the 21st century. Kraken recognition model, CC BY 4.0. Zenodo. \nmdoi{10.5281/zenodo.13788177}}
@@ -706,6 +817,7 @@ with the same text as HistoricalATR, on every line.
 \nmref{moses2020}{Moses, W. S. and Churavy, V. (2020). Instead of rewriting foreign code for machine learning, automatically synthesize fast gradients. \href{https://arxiv.org/abs/2010.01709}{\color{pblue}arXiv:2010.01709}}
 \nmref{newton1687}{Newton, I. (1687). \emph{Philosophiae naturalis principia mathematica}. Londini: Jussu Societatis Regiae ac typis Josephi Streater. The Boston Public Library's copy on the Internet Archive, \href{https://archive.org/details/philosophiaenatu00newt_0}{\color{pblue}archive.org/details/philosophiaenatu00newt\_0}; its keyboarded text, EEBO-TCP A52251, Text Creation Partnership (2003), CC0 1.0, \href{https://github.com/textcreationpartnership/A52251}{\color{pblue}github.com/textcreationpartnership/A52251}}
 \nmref{pinche2026}{Pinche, A., Clérice, T., Vlachou-Efstathiou, M., Chagué, A., Camps, J.-B., Gille Levenson, M., Brisville-Fertin, O., Boschetti, F., Fischer, F., Gervers, M., Boutreux, A., Manton, A., Gabay, S. and Ferrante, G. (2026). CATMuS Medieval 1.6.2. Kraken recognition model, CC BY 4.0. Zenodo. \nmdoi{10.5281/zenodo.21488839}}
+\nmref{pletschacher2010}{Pletschacher, S. and Antonacopoulos, A. (2010). The PAGE (Page Analysis and Ground-Truth Elements) Format Framework. In \emph{2010 20th International Conference on Pattern Recognition}, 257--260. IEEE. \nmdoi{10.1109/ICPR.2010.72}}
 }
 
 \nmcredit
