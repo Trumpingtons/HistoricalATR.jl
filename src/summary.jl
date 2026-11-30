@@ -35,8 +35,8 @@ the height it scales pages to, so the height of each layer's output is that of t
 divide it.
 
 ```julia
-segmenter = load_segmenter(:blla)
-write_model_summary("blla.model.json", segmenter; name = "blla")
+segmenter = load_segmenter(:kraken_default)
+write_model_summary("kraken_default_segmentation.model.json", segmenter; name = "Kraken's Default Segmentation Model")
 ```
 """
 function write_model_summary(path::AbstractString, model::KrakenSegmenter; name::AbstractString = "")

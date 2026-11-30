@@ -2,7 +2,7 @@
 	HistoricalATR
 
 Automated text recognition of historical documents in Julia: Kraken's recognition and segmentation models, such as
-CATMuS Medieval and blla, read from the files Kraken saves (Core ML or safetensors) and computed as Kraken computes
+CATMuS Medieval and Kraken's default segmentation model, read from the files Kraken saves (Core ML or safetensors) and computed as Kraken computes
 them, behind an interface (`AbstractRecognizer`, `AbstractSegmenter`) that other kinds of model can implement.
 """
 module HistoricalATR

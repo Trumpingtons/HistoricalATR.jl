@@ -3,7 +3,7 @@
 Automated text recognition of historical documents in Julia, with the models of [Kraken](https://kraken.re), without
 Python. HistoricalATR does what Kraken 7.2 does:
 
-- **Segmentation:** with blla, it finds a page image's text lines and regions and writes them to an ALTO or PAGE
+- **Segmentation:** with Kraken's default segmentation model, it finds a page image's text lines and regions and writes them to an ALTO or PAGE
   file.
 - **Recognition:** with a Kraken model, such as CATMuS Medieval for manuscripts or CATMuS-Print for printed
   books, it reads each line's text.
@@ -23,7 +23,7 @@ Pkg.add(url="https://github.com/Trumpingtons/HistoricalATR.jl")
 ```julia
 using HistoricalATR
 
-segmenter = load_segmenter(:blla)            # downloaded the first time, then kept
+segmenter = load_segmenter(:kraken_default)  # downloaded the first time, then kept
 image = read_image("folio_12r.jpg")
 s = segment(segmenter, image; path = "folio_12r.jpg")
 write_alto("folio_12r.alto.xml", s)
@@ -50,4 +50,4 @@ The [vignette](vignette/HistoricalATR.tex) describes each function and its check
 
 MIT, except the files ported from Kraken 7.2 (Apache 2.0), the code following Pillow, SciPy, scikit-image, PyTorch and
 torchvision (MIT-CMU and BSD), and `src/bidi_data.jl`, Unicode data under the Unicode
-License: see [NOTICE.md](NOTICE.md). blla (Apache 2.0) and CATMuS Medieval (CC BY 4.0) are downloaded, not bundled.
+License: see [NOTICE.md](NOTICE.md). Kraken's default segmentation model (Apache 2.0) and CATMuS Medieval (CC BY 4.0) are downloaded, not bundled.

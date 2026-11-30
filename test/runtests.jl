@@ -1,10 +1,10 @@
-# HistoricalATR's tests, against values computed by Pillow 13 and Kraken 7.2 with CATMuS Medieval and blla (test/data,
+# HistoricalATR's tests, against values computed by Pillow 13 and Kraken 7.2 with CATMuS Medieval and Kraken's default segmentation model (test/data,
 # made by fixtures.py from the Kraken reference): polygon masks, Lanczos scaling, ALTO and PAGE reading, the lines of a
 # small drawn page as Kraken cuts, prepares and reads them, a transcription cut into those lines and written into ALTO
 # and PAGE files, the CTC loss of Kraken's training on those lines, its
-# gradient and two steps of AdamW, a model saved as it was read and saved changed, blla's network on that page, and the
+# gradient and two steps of AdamW, a model saved as it was read and saved changed, the network of Kraken's default segmentation model on that page, and the
 # lines and regions Kraken finds on drawn maps, which stand in for the network's, with their ALTO and PAGE files. The
-# models are downloaded the first time, CATMuS Medieval from Zenodo and blla from Kraken's repository. The gradient is
+# models are downloaded the first time, CATMuS Medieval from Zenodo and Kraken's default segmentation model from Kraken's repository. The gradient is
 # HistoricalATR's own backward pass; with HISTORICALATR_TEST_BACKENDS=true, it is also tested by automatic differentiation,
 # with Enzyme and Mooncake, which takes some minutes more, most of them compiling.
 using HistoricalATR, Test, JSON, Random
@@ -225,8 +225,8 @@ end
 		end
 	end
 
-	@testset "blla's network on a drawn page as PyTorch computes it with one thread" begin
-		model = load_segmenter(:blla)
+	@testset "The network of Kraken's default segmentation model on a drawn page as PyTorch computes it with one thread" begin
+		model = load_segmenter(:kraken_default)
 		network = FIXTURES["network"]
 		input, _ = HistoricalATR.segmentation_input(model, read_image(joinpath(DATA, FIXTURES["page"])))
 		output = HistoricalATR.network_output(model, input)
@@ -239,7 +239,7 @@ end
 	end
 
 	@testset "lines and regions on drawn maps, and their ALTO and PAGE files, as Kraken finds and writes them" begin
-		model = load_segmenter(:blla)
+		model = load_segmenter(:kraken_default)
 		case = FIXTURES["segment"]
 		stacked = read_image(joinpath(DATA, case["maps"]))[1, :, :]
 		width, height = size(stacked, 1), size(stacked, 2) ÷ 4

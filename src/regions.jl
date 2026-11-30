@@ -6,7 +6,7 @@
 """
 	Region
 
-A region of a page that the segmenter found: its identifier, its kind (`"text"` for blla) and its outline, points (x,
+A region of a page that the segmenter found: its identifier, its kind (`"text"` for Kraken's default segmentation model) and its outline, points (x,
 y) in pixels of the page.
 """
 struct Region
@@ -20,7 +20,7 @@ end
 
 The lines and regions of a page as the segmenter finds them: the page's image and size, its lines in reading order
 (each with its baseline and outline, in pixels of the page, and no text), the kind of each line (`"default"` for
-blla), its regions, and for each line the indices of the regions that hold it.
+Kraken's default segmentation model), its regions, and for each line the indices of the regions that hold it.
 """
 struct Segmentation
 	image::String
@@ -227,7 +227,7 @@ page, and the lines in Kraken's reading order.
 - `path`: the name of the page's image, written in the result.
 - `text_direction`: as Kraken's, `"horizontal-lr"`, `"horizontal-rl"`, `"vertical-lr"` or `"vertical-rl"`: the
   direction of the lines, then that of the reading order.
-- `torch_threads`, for a Kraken model: the number of PyTorch's threads to compute the network as, since one of blla's group normalisations
+- `torch_threads`, for a Kraken model: the number of PyTorch's threads to compute the network as, since one of the group normalisations of Kraken's default segmentation model
   sums in an order that depends on it. Kraken leaves it to PyTorch's default, which depends on the computer;
   `kraken --threads 1` sets it to 1.
 """

@@ -1,5 +1,5 @@
 # Ported from Kraken 7.2 (kraken/lib/vgsl/spred.py), Copyright Benjamin Kiessling, Apache License 2.0: see NOTICE.md.
-# A Kraken segmentation model, such as blla, Kraken's default, and its network computed as Kraken 7.2 computes it
+# A Kraken segmentation model, such as Kraken's default segmentation model, and its network computed as Kraken 7.2 computes it
 # (kraken/lib/vgsl/spred.py): the page scaled to the model's height, the network's output upsampled to that size and
 # turned into probabilities, one map for each kind of object the model finds.
 
@@ -32,7 +32,7 @@ end
 	load_segmenter(path) -> KrakenSegmenter
 
 The Kraken segmentation model saved at `path`, in either of the formats Kraken saves: a Core ML file (.mlmodel), such
-as blla.mlmodel, Kraken's default, or a safetensors file (.safetensors), whose segmentation model, the only one of the
+as blla.mlmodel, the file of Kraken's default segmentation model, or a safetensors file (.safetensors), whose segmentation model, the only one of the
 file, is built from its VGSL specification. Its layers are read as `load_model` reads them, and its class mapping from
 Kraken's metadata.
 """

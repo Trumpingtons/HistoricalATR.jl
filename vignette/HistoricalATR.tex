@@ -54,7 +54,7 @@
   {To find the text lines of a page of a manuscript or an early printed book, read them with a trained model, and
    train that model further on a few transcribed pages of a manuscript or a book of one's own, giving the lines and the
    text Kraken gives.}
-  {blla, Kraken's default segmentation model, which finds baselines and text regions. CATMuS Medieval 1.6.2, a Kraken
+  {Kraken's default segmentation model, which finds baselines and text regions. CATMuS Medieval 1.6.2, a Kraken
    recognition model of Old and Middle French, Latin, Spanish, Italian and other languages; CATMuS-Print, a Kraken
    model of printed books from the 16th to the 21st century; or any Kraken recognition model saved as a Core ML file
    (\texttt{.mlmodel}) or in safetensors (\texttt{.safetensors}), Kraken 7.2's default.}
@@ -71,14 +71,15 @@
 \nmsection{The models}
 Kraken is an engine of automatic text recognition for historical documents (\nmcite{kiessling2019}{Kiessling, 2019};
 \nmcite{kiessling2025}{Kiessling, 2025}). Its segmenter, of \nmcite{kiessling2020}{Kiessling (2020)}, labels each
-pixel of a page and traces the baselines and regions from the labels; blla is its default model. Its recognition
+pixel of a page and traces the baselines and regions from the labels, with a default model, its file \texttt{blla.mlmodel}, named
+after the code that runs it, \texttt{blla.py}, Kraken's baseline layout analysis. Its recognition
 models read a line image as a sequence of columns with convolutions and bidirectional LSTM layers
 (\nmcite{hochreiter1997}{Hochreiter and Schmidhuber, 1997}), trained with the loss of connectionist temporal
 classification (CTC, \nmcite{graves2006}{Graves, Fernández, Gomez and Schmidhuber, 2006}). CATMuS Medieval, of
 \nmcite{pinche2026}{Pinche and 13 coauthors (2026)}, is one of them, trained on the CATMuS Medieval corpus
 (\nmcite{clerice2024}{Clérice and 17 coauthors, 2024}): its transcriptions are graphematic, abbreviations kept as
 written and each diacritic a character of its own (NFD). HistoricalATR reads both models from the files in which
-Kraken saves them, Core ML or safetensors, and does with them what Kraken 7.2 does. Neither is bundled with the package: blla, published
+Kraken saves them, Core ML or safetensors, and does with them what Kraken 7.2 does. Neither is bundled with the package: Kraken's default segmentation model, published
 with Kraken under the Apache 2.0 licence, is downloaded from Kraken's repository as Kraken 7.2 ships it, and CATMuS
 Medieval, under the Creative Commons Attribution 4.0 licence, from Zenodo, each checked by its SHA-256 checksum, and
 both keep their licences.
@@ -86,7 +87,7 @@ both keep their licences.
 \nmsection{From a page image to its text}
 \begin{valuetable}{@{}P{25mm} P{40mm} L@{}}
 Step & Function & What it computes \\ \midrule
-Models & \fn{load\_segmenter}, \fn{load\_model} & The two models, downloaded once, blla (\fn{:blla}) from Kraken's repository (5 MB) and CATMuS Medieval (\fn{:catmus\_medieval}) from Zenodo (16 MB), each checked by its SHA-256 checksum; \fn{load\_model} with a path reads any Kraken recognition model, from a Core ML or safetensors file \\
+Models & \fn{load\_segmenter}, \fn{load\_model} & The two models, downloaded once, Kraken's default segmentation model (\fn{:kraken\_default}) from Kraken's repository (5 MB) and CATMuS Medieval (\fn{:catmus\_medieval}) from Zenodo (16 MB), each checked by its SHA-256 checksum; \fn{load\_model} with a path reads any Kraken recognition model, from a Core ML or safetensors file \\
 Lines & \fn{segment}, \fn{write\_alto}, \fn{write\_page\_xml} & The text lines and regions of a page image, each line with its baseline and outline, in reading order, written to an ALTO or PAGE file as Kraken writes it \\
 Page file & \fn{read\_page}, \fn{read\_image}, \fn{page\_files} & The image and text lines of an ALTO or PAGE file, each with its baseline, outline and transcription, as Kraken's \texttt{XMLPage} reads them (the image also found in the folder above), and the pages of a document, a file or the files of a folder in the order of their names, digits taken as numbers \\
 Line image & \fn{cut\_line}, \fn{prepare\_line} & Each line cut out along its outline, straightened along its baseline, in grey, scaled to the model's height and padded, as the network's input \\
@@ -106,7 +107,7 @@ a page image alone is segmented first:
 {\small\begin{verbatim}
 using HistoricalATR
 
-segmenter = load_segmenter(:blla)
+segmenter = load_segmenter(:kraken_default)
 image = read_image("folio_12r.jpg")
 s = segment(segmenter, image; path = "folio_12r.jpg")
 write_alto("folio_12r.alto.xml", s)
@@ -134,7 +135,7 @@ end
 }
 
 \nmsection{The segmenter}
-blla reads the page in colour, scaled to 1,800 pixels high. Its network has five convolutions, the first two of
+Kraken's default segmentation model reads the page in colour, scaled to 1,800 pixels high. Its network has five convolutions, the first two of
 stride 2, each followed by a group normalisation of 32 groups; bidirectional LSTM layers of 32 units along the width
 and then the height; a convolution of 1 by 1; LSTM layers along the height and then the width; and four output maps
 through a sigmoid: the starts of the lines, their ends, their baselines and the text regions. The maps are scaled
@@ -151,19 +152,19 @@ back to the page, and \fn{segment} draws from them what Kraken's \texttt{blla.se
   serializers do, which eScriptorium and Transkribus open.
 \item \textbf{Arithmetic.} Each step computes as the libraries Kraken calls compute, as they are compiled for Apple
   silicon: NumPy, SciPy, scikit-image, Pillow, Shapely with GEOS 3.13.1, which LibGEOS.jl calls, and PyTorch. One of
-  blla's group normalisations follows an LSTM along the height, where PyTorch sums in an order that depends on the
+  the model's group normalisations follows an LSTM along the height, where PyTorch sums in an order that depends on the
   number of its threads, so \fn{segment} takes that number (\texttt{torch\_threads}, 1 by default, as
   \texttt{kraken -{}-threads 1}).
 \end{itemize}
 
 \nmsub{What is Kraken's and what is Julia's}
-blla comes from Kraken; everything that runs it in HistoricalATR is Julia, apart from one library of geometry and the
+Kraken's default segmentation model comes from Kraken; everything that runs it in HistoricalATR is Julia, apart from one library of geometry and the
 general libraries that read images and files.
 \begin{itemize}
-\item \textbf{The model.} blla is a trained neural network. Its file, \texttt{blla.mlmodel} (5 MB), holds the network's
+\item \textbf{The model.} Kraken's default segmentation model is a trained neural network. Its file, \texttt{blla.mlmodel} (5 MB), holds the network's
   weights and the description of its layers in Kraken's VGSL notation, in Apple's Core ML format: it is data, not a
   program, and is written in no programming language. It was trained with Kraken, on PyTorch, in Python, and Kraken
-  publishes it under the Apache 2.0 licence in its repository on GitHub. \fn{load\_segmenter(:blla)} downloads the file
+  publishes it under the Apache 2.0 licence in its repository on GitHub. \fn{load\_segmenter(:kraken\_default)} downloads the file
   of Kraken's release 7.2 the first time, checks it against its SHA-256 checksum and keeps it in the package's scratch
   space in the Julia depot; the Core ML file is read by the package's own reader of the protobuf format, and a
   segmentation model saved as safetensors is read as well.
@@ -205,7 +206,7 @@ general libraries that read images and files.
 \end{itemize}
 
 \nmsub{The network of CATMuS Medieval, layer by layer}
-CATMuS Medieval, like blla, is data, not a program: its file, \texttt{catmus-medieval-1.6.0.mlmodel} (16 MB), holds
+CATMuS Medieval, like Kraken's default segmentation model, is data, not a program: its file, \texttt{catmus-medieval-1.6.0.mlmodel} (16 MB), holds
 three things. The network's weights. The codec, the text of each of the network's output labels: label 0 is the blank,
 no character, and CATMuS Medieval has 252 labels, the blank and 251 characters. And the description of the network's
 layers, as Core ML's list of layers and as a specification in VGSL, Kraken's notation for networks. CATMuS Medieval's is
@@ -252,14 +253,35 @@ The model writes only these 251 characters: one it lacks is read only once the m
 alphabet (\texttt{resize = :union}).
 
 The file is thus the blueprint of the network, its layers; the numbers that fill it, its weights; and the key to its
-output, its alphabet. HistoricalATR reads all three: \fn{load\_model} builds the network from the description in the file, so that a Kraken model with other layers is
-read in the same way; the network is not written into the package. Each layer computes as Kraken computes it with
+output, its alphabet. HistoricalATR reads all three: \fn{load\_model} builds the network from the description in the file, so that another Kraken model built of the
+same kinds of layer is read in the same way; the network is not written into the package. Each layer computes as Kraken computes it with
 PyTorch. The convolutions, max-poolings and activations are those of NNlib.jl, the library of neural-network functions
 on which Flux.jl and Lux.jl are built; neither framework is used. The reshape, the dropout and the output layer are
 written in the package, and so is the bidirectional LSTM: the products of a whole line's columns with the input
 weights are computed at once, by BLAS, and the recurrent step, column after column in each direction, is coded by
 hand, since that small product costs more on BLAS's threads than it saves. The probabilities are then decoded by the
 greedy CTC decoding.
+
+\textbf{The Kraken models HistoricalATR reads.} HistoricalATR computes the kinds of layer of Kraken's default
+specifications, those of CATMuS Medieval and of Kraken's default segmentation model, a subset of those Kraken's VGSL describes (Kraken 7.2,
+\texttt{kraken/lib/vgsl/model.py}). \fn{load\_model} and \fn{load\_segmenter} read a model file, Core ML or
+safetensors, built of these layers alone; a model with another kind of layer stops as it is read, with an error
+that names the layer.
+\begin{valuetable}{@{}P{24mm} L L@{}}
+Kind & Read & Not read \\ \midrule
+Convolution & \texttt{C} with ReLU, tanh, sigmoid or no activation (\texttt{r}, \texttt{t}, \texttt{s}, \texttt{l}) &
+  Transposed (\texttt{CT}), dilated, with leaky ReLU (\texttt{lr}) or softmax (\texttt{m}) \\
+Pooling & Max-pooling (\texttt{Mp}) & \\
+Reshape, normalisation, dropout & \texttt{S}, group normalisation (\texttt{Gn}), \texttt{Do} & \\
+Recurrent & Bidirectional LSTM along the width or the height (\texttt{Lbx}, \texttt{Lby}) & LSTM in one direction
+  (\texttt{Lf}, \texttt{Lr}), summarising (\texttt{s}) or legacy (\texttt{c}, \texttt{o}); GRU (\texttt{G}) \\
+Output & Labels with the CTC loss, for recognition (\texttt{O1c}); maps, for segmentation (\texttt{O2l}) & The
+  other outputs (\texttt{O0}, \texttt{O1s}, \texttt{O1l}, \texttt{O2s}, \texttt{O2c}, augmented \texttt{a}) \\
+Structure & Layers in series (\texttt{[...]}) & Parallel blocks (\texttt{(...)}), addition (\texttt{A}), identity
+  (\texttt{I}), wav2vec 2.0 (\texttt{W}) \\
+\end{valuetable}
+\noindent Most Kraken models are trained with Kraken's default specifications and are read; models of a VGSL of
+their own, or of another program than Kraken, are not.
 
 Reading a page runs the network forward only, and no automatic differentiation is involved. Fine-tuning needs the
 gradient of the loss with respect to every weight: by default (\texttt{backend = NoAutoDiff()}) it is computed by a
@@ -570,7 +592,7 @@ HistoricalATR was read by Kraken.
 \begin{valuetable}{@{}P{25mm} L@{}}
  & The comparison \\ \midrule
 Data & The 91 pages of the test set, in French, Latin, Spanish, Occitan and Czech, with their 7,059 lines in ALTO files; and a page drawn with two lines of Latin, one with a straight baseline and one with a bent one \\
-Model & CATMuS Medieval 1.6.2 and blla, the same files in both \\
+Model & CATMuS Medieval 1.6.2 and Kraken's default segmentation model, the same files in both \\
 Reference & Kraken 7.2 on PyTorch 2.14.0, Pillow 13.0.0, NumPy 2.4.6, SciPy 1.16.3, scikit-image 0.26.0 and Shapely 2.1.2, with one thread for PyTorch; the training step as Kraken 7.2 writes it, with PyTorch's \texttt{AdamW} \\
 Julia & Julia 1.13.3 (1.13.4 for the gradient and the steps of AdamW), NNlib.jl 0.9.61, Enzyme.jl 0.13.221, Optimisers.jl 0.4.13 and LibGEOS.jl 0.9.6, on an Apple M4 \\
 \end{valuetable}
@@ -590,7 +612,7 @@ Saving & CATMuS Medieval saved unchanged: its file, byte for byte. Saved with tw
 The package's tests compare HistoricalATR with values that Pillow 13 and Kraken 7.2 computed: polygon masks, Lanczos
 scaling, the reading of ALTO and PAGE files, the lines of a small drawn page, cut, prepared and read, the CTC loss of
 Kraken's training on those lines, its gradient and two steps of training, the gradient of a small network with group
-normalisation that Kraken built, blla's network on that page, and the lines, regions and ALTO file Kraken makes from
+normalisation that Kraken built, the segmentation model's network on that page, and the lines, regions and ALTO file Kraken makes from
 drawn maps that stand in for the network's. They also save a model unchanged and changed, and read it back. With
 \texttt{HISTORICALATR\_TEST\_BACKENDS=true}, the gradients by Enzyme and Mooncake are tested against PyTorch's too.
 
@@ -616,7 +638,7 @@ Task 1, as the competition publishes Kraken's & 9.30\% & 32.24\% \\
 \item \textbf{Other versions of GEOS.} The outlines and regions were compared with GEOS 3.13.1, the version Shapely 2.1
   is built with. HistoricalATR.jl takes the GEOS of the Julia environment it is installed in. With GEOS 3.15.0, on the
   same 91 pages, the lines and baselines are Kraken's, but only 2 of the 6,924 outlines and the regions of only 10 of the 91 pages.
-\item \textbf{Other models.} Recognition was compared with CATMuS Medieval and segmentation with blla. The gradient
+\item \textbf{Other models.} Recognition was compared with CATMuS Medieval and segmentation with Kraken's default segmentation model. The gradient
   of group normalisation was compared on a small network that Kraken built, not on a trained model with it.
 \item \textbf{Whole trainings.} The gradient and two steps of AdamW were compared with PyTorch, not a whole training:
   the shuffling, the dropout masks and the new labels' weights are drawn by Julia's generator, not PyTorch's, so a
@@ -634,12 +656,12 @@ EEBO-TCP (A52251, CC0), transcribed from another copy, which writes s for ſ, ae
 at the ends of lines but not the line breaks, and leaves out the running heads, catchwords and signatures.
 
 \nmsub{Reading}
-On six pages (6, 9, 37, 57, 141 and 176), HistoricalATR reads all 229 lines that Kraken 7.2 found with blla as Kraken
+On six pages (6, 9, 37, 57, 141 and 176), HistoricalATR reads all 229 lines that Kraken 7.2 found with its default segmentation model as Kraken
 reads them, the same text on every line, with CATMuS-Print and with two other models, McCATMuS (\nmcite{chague2024}{Chagué, 2024}) and CATMuS Medieval.
 Against TCP's text, the lines of each page joined in reading order and both texts folded to TCP's conventions,
 CATMuS-Print reads the text lines of the four plain pages with a character error rate of 0.54\% (word error rate
 4.00\%), McCATMuS with 2.34\% and CATMuS Medieval with 5.43\%. None writes the long s: CATMuS-Print normalises its
-texts with NFKD, which turns ſ into s. On the page of mathematics, blla cuts stacked fractions and exponents into
+texts with NFKD, which turns ſ into s. On the page of mathematics, the segmentation model cuts stacked fractions and exponents into
 fragments, and every model is near 30\%.
 
 \nmsub{Ground truth and fine-tuning}
@@ -665,7 +687,7 @@ character error rate of 0.29\% (word error rate 1.88\%); training stopped after 
 normalisation; the lines the alignment leaves out, the hardest, are not among them. The model learns TCP's
 conventions where they are not the page's, such as s for ſ.
 Saved by \fn{save\_model} as a Core ML file, the fine-tuned model is read by Kraken 7.2, with its 221 characters
-and the metadata of its training, and Kraken reads the 191 lines that blla finds on pages 9, 37, 141, 306 and 478
+and the metadata of its training, and Kraken reads the 191 lines that Kraken's default segmentation model finds on pages 9, 37, 141, 306 and 478
 with the same text as HistoricalATR, on every line.
 
 \nmsection{References}

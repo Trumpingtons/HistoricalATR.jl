@@ -14,20 +14,25 @@ const MODELS = Dict(
 		"https://zenodo.org/api/records/21488839/files/catmus-medieval-1.6.0.mlmodel/content",
 		"catmus-medieval-1.6.0.mlmodel",
 		"227d10f15a936c2492105b7796a6152647c742f248af117856f417008eadbc9c"),
-	# blla, Kraken's default segmentation model, as Kraken 7.2 ships it (Apache 2.0)
-	:blla => PublishedModel(
+	# Kraken's default segmentation model, as Kraken 7.2 ships it, the file blla.mlmodel (Apache 2.0)
+	:kraken_default => PublishedModel(
 		"https://raw.githubusercontent.com/mittagessen/kraken/7.2/kraken/blla.mlmodel",
 		"blla.mlmodel",
 		"a3ccc7309fe8df62d1cbd372706edc73db6a2a32806e3758522ed8528a734073"),
 )
 
+# Earlier names of the published models, which still load them
+const MODEL_ALIASES = Dict(:blla => :kraken_default)
+
 """
 	model_path(name::Symbol) -> String
 
-The path of the published model `name` (`:catmus_medieval` or `:blla`), downloaded the first time it is asked for into
-HistoricalATR's scratch space and checked against its SHA-256 checksum.
+The path of the published model `name` (`:catmus_medieval` or `:kraken_default`, also loaded by its earlier name
+`:blla`), downloaded the first time it is asked for into HistoricalATR's scratch space and checked against its SHA-256
+checksum.
 """
 function model_path(name::Symbol)
+	name = get(MODEL_ALIASES, name, name)
 	haskey(MODELS, name) || throw(ArgumentError("HistoricalATR has no model named $(name); it has $(join(sort!(collect(keys(MODELS))), ", "))."))
 	model = MODELS[name]
 	path = joinpath(Scratch.@get_scratch!("models"), model.file)
@@ -53,6 +58,7 @@ load_model(name::Symbol) = load_model(model_path(name))
 """
 	load_segmenter(name::Symbol) -> KrakenSegmenter
 
-The published segmentation model `name` (`:blla`, Kraken's default), downloaded the first time.
+The published segmentation model `name` (`:kraken_default`, Kraken's default segmentation model), downloaded the first
+time.
 """
 load_segmenter(name::Symbol) = load_segmenter(model_path(name))
