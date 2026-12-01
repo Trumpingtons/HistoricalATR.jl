@@ -294,6 +294,16 @@ text = Base.Unicode.normalize(read("transcription.txt", String), :NFD)
 setdiff(Set(text), Set(join(spec.alphabet)))   # characters the model never reads
 \end{verbatim}
 }
+\noindent \fn{write\_vgsl\_summary} goes further from a specification alone, without a file: it builds the
+network the VGSL describes with weights of zeros, runs an empty image through it and writes, as
+\fn{write\_model\_summary} does for a model, each layer with what it computes, its number of weights and the shape of
+its output, so that a specification typed by hand can be checked before a model of it is trained. On the
+specifications of CATMuS Medieval and of the default segmentation model it gives the layers, shapes and numbers of
+weights (4,089,116 and 1,260,516) that \fn{write\_model\_summary} gives from the models themselves.
+{\small\begin{verbatim}
+write_vgsl_summary("architecture.json", "[1,120,0,1 Cr3,13,32 Mp2,2 S1(1x0)1,3 Lbx200 O1c100]")
+\end{verbatim}
+}
 
 Reading a page runs the network forward only, and no automatic differentiation is involved. Fine-tuning needs the
 gradient of the loss with respect to every weight: by default (\texttt{backend = NoAutoDiff()}) it is computed by a

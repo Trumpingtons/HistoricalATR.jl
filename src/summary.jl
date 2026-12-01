@@ -44,6 +44,88 @@ function write_model_summary(path::AbstractString, model::BaselineSegmenter; nam
 	path
 end
 
+"""
+	write_vgsl_summary(path, vgsl; name = "") -> path
+
+Write to `path` a JSON description of the network that the VGSL specification `vgsl` describes, as
+`write_model_summary` describes a model's, but from the specification alone, without a model file: its layers in their
+order, each with what it computes, its number of weights and the shape of its output, the network being built with
+weights of zeros and run on an empty image; `model_type` is `"segmentation"` for a network whose output is maps of the
+page (`O2l`), `"recognition"` otherwise; and `architecture_only` is `true`, with no alphabet nor kinds of object, which
+come with the weights. An input of any height (0) is run 120 pixels high. A block of a kind HistoricalATR does not
+compute is an error that names it, so the description also checks that a model of this specification can be loaded.
+
+```julia
+write_vgsl_summary("architecture.json", "[1,120,0,1 Cr3,13,32 Mp2,2 S1(1x0)1,3 Lbx200 O1c100]"; name = "My Network")
+```
+"""
+function write_vgsl_summary(path::AbstractString, vgsl::AbstractString; name::AbstractString = "")
+	write(path, JSON.json(vgsl_summary(vgsl, name)))
+	path
+end
+
+"""The description of the network of the VGSL specification `vgsl` that `write_vgsl_summary` writes, as a dictionary."""
+function vgsl_summary(vgsl::AbstractString, name::AbstractString)
+	source = "this network"
+	given_height, _, channels = input_shape(strip(vgsl), source)
+	height = given_height > 0 ? given_height : 120
+	blocks = vgsl_blocks(vgsl, source)
+	isempty(blocks) && error("The VGSL specification of $(source) has no layers after its input.")
+	segmentation = blocks[end].kind === :output && blocks[end].parameters.dim == 2
+	width = segmentation ? 64 : 512
+	layers = layers_summary(vgsl_network(blocks, channels, height, width, source), height, channels, width)
+	Dict("name" => name, "model_type" => segmentation ? "segmentation" : "recognition", "vgsl" => String(strip(vgsl)),
+		"input" => Dict("height" => given_height, "channels" => channels), "layers" => layers,
+		"weights" => sum(layer -> layer["weights"], layers; init = 0), "architecture_only" => true,
+		"labels" => Dict{String, Any}[], "classes" => Dict{String, Any}[])
+end
+
+"""
+The network of the VGSL blocks `blocks`, for an input of `channels` channels, with weights of zeros: each layer built
+as `load_model` and `load_segmenter` build it, its input channels those of the layer before it, found by running an
+empty image `height` by `width` through the layers built so far.
+"""
+function vgsl_network(blocks::Vector{VGSLBlock}, channels::Int, height::Int, width::Int, source::AbstractString)
+	layers = Any[]
+	x = zeros(Float32, width, height, channels, 1)
+	# whether the channels are last at this point, as after an LSTM along the height (see safetensors_layers)
+	channels_last = false
+	for block in blocks
+		vgsl_computed(block) || error("The block $(block.name) of the VGSL specification of $(source) is of a kind HistoricalATR does not compute.")
+		p = block.parameters
+		in = size(x, 3)
+		layer = if block.kind === :conv
+			(kh, kw), (sh, sw) = p.kernel, p.stride
+			Convolution(zeros(Float32, kw, kh, in, p.out), zeros(Float32, p.out), ((kw - 1) ÷ 2, (kh - 1) ÷ 2), (sw, sh), CONV_ACTIVATIONS[p.activation])
+		elseif block.kind === :output && p.dim == 2
+			# maps of the page: a 1 × 1 convolution with a sigmoid
+			Convolution(zeros(Float32, 1, 1, in, p.out), zeros(Float32, p.out), (0, 0), (1, 1), :sigmoid)
+		elseif block.kind === :output
+			channels_last = false
+			Linear(zeros(Float32, p.out, in), zeros(Float32, p.out))
+		elseif block.kind === :maxpool
+			(kh, kw), (sh, sw) = p.kernel, p.stride
+			MaxPool((kw, kh), (sw, sh))
+		elseif block.kind === :reshape
+			channels_last = false
+			Reshape(p.src_dim, p.part_a, p.part_b, p.high, p.low)
+		elseif block.kind === :groupnorm
+			in % p.groups == 0 || error("The block $(block.name) of the VGSL specification of $(source) makes $(p.groups) groups of $(in) channels, which they do not divide.")
+			GroupNorm(p.groups, ones(Float32, in), zeros(Float32, in), channels_last)
+		elseif block.kind === :dropout
+			Dropout(p.p, p.dim)
+		else
+			h = p.hidden
+			direction() = LSTMDirection(zeros(Float32, 4h, in), zeros(Float32, 4h, h), zeros(Float32, 4h))
+			channels_last = p.vertical
+			BidirectionalLSTM(direction(), direction(), p.vertical)
+		end
+		x = layer(x)
+		push!(layers, layer)
+	end
+	layers
+end
+
 """The description of `model` that `write_model_summary` writes, as a dictionary."""
 function model_summary(model::LineRecognizer, name::AbstractString)
 	layers = layers_summary(model.layers, model.height, model.channels, 512)
