@@ -76,8 +76,8 @@ after the code that runs it, \texttt{blla.py}, Kraken's baseline layout analysis
 models read a line image as a sequence of columns with convolutions and bidirectional LSTM layers
 (\nmcite{hochreiter1997}{Hochreiter and Schmidhuber, 1997}), trained with the loss of connectionist temporal
 classification (CTC, \nmcite{graves2006}{Graves, Fernández, Gomez and Schmidhuber, 2006}). CATMuS Medieval, of
-\nmcite{pinche2026}{Pinche and 13 coauthors (2026)}, is one of them, trained on the CATMuS Medieval corpus
-(\nmcite{clerice2024}{Clérice and 17 coauthors, 2024}): its transcriptions are graphematic, abbreviations kept as
+\nmcite{pinche2026}{Pinche et al. (2026)}, is one of them, trained on the CATMuS Medieval corpus
+(\nmcite{clerice2024}{Clérice et al., 2024}): its transcriptions are graphematic, abbreviations kept as
 written and each diacritic a character of its own (NFD). HistoricalATR reads both models from the files in which
 Kraken saves them, Core ML or safetensors, and does with them what Kraken 7.2 does. Neither is bundled with the package: Kraken's default segmentation model, published
 with Kraken under the Apache 2.0 licence, is downloaded from Kraken's repository as Kraken 7.2 ships it, and CATMuS
@@ -757,13 +757,13 @@ with the same text as HistoricalATR, on every line.
 \item[Bidirectional LSTM] Two LSTM layers over the same sequence, one reading it forwards and one backwards, their outputs side by side, so that each step sees what comes before it and after it. CATMuS Medieval has three, along the width of the line.
 \item[Blank] The label of CTC that stands for no character at a step; label 0 of a Kraken recognition model.
 \item[BLAS] Basic Linear Algebra Subprograms, the standard library of products of vectors and matrices, which Julia calls for its products of matrices.
-\item[CATMuS] Consistent Approaches to Transcribing ManuScripts: shared guidelines for transcribing manuscripts in Latin script, datasets transcribed by them (\nmcite{clerice2024}{Clérice and 17 coauthors (2024)}), and recognition models trained on these, such as CATMuS Medieval (\nmcite{pinche2026}{Pinche and 13 coauthors (2026)}).
+\item[CATMuS] Consistent Approaches to Transcribing ManuScripts: shared guidelines for transcribing manuscripts in Latin script, datasets transcribed by them (\nmcite{clerice2024}{Clérice et al. (2024)}), and recognition models trained on these, such as CATMuS Medieval (\nmcite{pinche2026}{Pinche et al. (2026)}).
 \item[Character error rate (CER)] The number of characters to insert, delete or replace to turn the text read into the ground truth, their edit or Levenshtein distance, divided by the number of characters of the ground truth.
 \item[Codec] A recognition model's alphabet: the text that each label of the network's output stands for.
 \item[Confidence] The probability that the recognition model gives to the character it reads, at the step where it reads it.
 \item[Convolution] A layer that slides small filters over an image, each giving at every position how closely the pixels under it match its pattern, such as a stroke or a curve. A network of such layers is a convolutional neural network (CNN); the first layers of both models the Transcription panel runs are convolutions.
 \item[Core ML] Apple's file format for trained models, \texttt{.mlmodel}, Kraken's format for models until safetensors became its default, which it still reads and writes.
-\item[CTC] Connectionist temporal classification, a loss for training a network to read a sequence, such as a line, without knowing where each character lies in it: the network gives at each step a probability for each label and for the blank, and the loss counts every way of placing the transcription along the steps (\nmcite{graves2006}{Graves, Fernández, Gomez and Schmidhuber (2006)}).
+\item[CTC] Connectionist temporal classification, a loss for training a network to read a sequence, such as a line, without knowing where each character lies in it: the network gives at each step a probability for each label and for the blank, and the loss counts every way of placing the transcription along the steps (\nmcite{graves2006}{Graves et al. (2006)}).
 \item[Dropout] In training, a layer that sets values, or whole channels, to zero at random, so that the network does not rely on any one of them; it changes nothing when the model reads.
 \item[Epoch] One pass of training over all the training lines.
 \item[eScriptorium] An open-source web platform for transcribing documents, from the École Pratique des Hautes Études in Paris, which segments and reads pages with Kraken and exports ALTO and PAGE files.
