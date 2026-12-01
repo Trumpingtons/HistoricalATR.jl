@@ -406,12 +406,16 @@ Before a model reads a document, its characters can be checked against the model
 it is never read. \fn{transcription\_text} gives the text of a transcription, the lines of an ALTO or PAGE file, a
 \texttt{.txt} file, or a folder of them in the order of their names. \fn{count\_characters} counts its characters,
 spaces left out, in a Unicode normalization form: NFD, a letter and its marks apart, as CATMuS Medieval writes them,
-so that é is e and the combining acute accent, or NFC, as written together, é one character, so that e, é and ē are
-three. The two forms are the same text, and either can be turned into the other; they differ in what counts as one
+so that é is e and the combining acute accent, or NFC, composed where Unicode can, é one character, so that e, é and ē
+are three. NFC puts a letter and its marks together only where Unicode has one character for them, as it has for é,
+not for the letters written small above a letter in medieval hands, as the i above a q; such a mark stays apart in NFC
+too. The two forms are the same text, and either can be turned into the other; they differ in what counts as one
 character, and so in the alphabet. \fn{show\_alphabet} lists the characters, each with its code point, its count and
 its kind in a word (\fn{character\_kind}), a combining mark on a dotted circle; a character that needs more, as one of
 private use, as those of the Medieval Unicode Font Initiative (MUFI; \nmcite{haugen2015}{Haugen, 2015}) are, has a note
-(\fn{character\_note}), numbered N1, N2... in the order of the code points. \fn{write\_alphabet} writes the characters of
+(\fn{character\_note}), numbered N1, N2... in the order of the code points, characters with the same note sharing
+its number. In NFC, a character of a letter and its marks is a letter with mark, its note what it is made of, as
+ã = a + the combining tilde (U+0303), and a mark left apart has a note that says why. \fn{write\_alphabet} writes the characters of
 one or more forms to the JSON file Pollis's Transcription panel shows as tables side by side.
 {\small\begin{verbatim}
 text = transcription_text("ground_truth")
