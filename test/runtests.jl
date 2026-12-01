@@ -1,13 +1,13 @@
-# HistoricalATR's tests, against values computed by Pillow 13 and Kraken 7.2 with CATMuS Medieval and Kraken's default segmentation model (test/data,
+# Seshat's tests, against values computed by Pillow 13 and Kraken 7.2 with CATMuS Medieval and Kraken's default segmentation model (test/data,
 # made by fixtures.py from the Kraken reference): polygon masks, Lanczos scaling, ALTO and PAGE reading, the lines of a
 # small drawn page as Kraken cuts, prepares and reads them, a transcription cut into those lines and written into ALTO
 # and PAGE files, the CTC loss of Kraken's training on those lines, its
 # gradient and two steps of AdamW, a model saved as it was read and saved changed, the network of Kraken's default segmentation model on that page, and the
 # lines and regions Kraken finds on drawn maps, which stand in for the network's, with their ALTO and PAGE files. The
 # models are downloaded the first time, CATMuS Medieval from Zenodo and Kraken's default segmentation model from Kraken's repository. The gradient is
-# HistoricalATR's own backward pass; with HISTORICALATR_TEST_BACKENDS=true, it is also tested by automatic differentiation,
+# Seshat's own backward pass; with HISTORICALATR_TEST_BACKENDS=true, it is also tested by automatic differentiation,
 # with Enzyme and Mooncake, which takes some minutes more, most of them compiling.
-using HistoricalATR, Test, JSON, Random
+using Seshat, Test, JSON, Random
 
 const BACKENDS = get(ENV, "HISTORICALATR_TEST_BACKENDS", "false") == "true"
 if BACKENDS
@@ -18,7 +18,7 @@ const DATA = joinpath(@__DIR__, "data")
 const FIXTURES = JSON.parsefile(joinpath(DATA, "fixtures.json"))
 
 """A recognition model of no network, whose steps spread evenly over the line image: the default `cut_columns`."""
-struct DrawnRecognizer <: HistoricalATR.AbstractRecognizer end
+struct DrawnRecognizer <: Seshat.AbstractRecognizer end
 
 points(v) = v === nothing ? nothing : [(Int(p[1]), Int(p[2])) for p in v]
 
@@ -29,15 +29,15 @@ number of PyTorch's parameters it stands for: an LSTM's bias is the sum of PyTor
 function torch_order(layers)
 	out = Tuple{Function, Int}[]
 	for g in layers
-		if g isa HistoricalATR.Convolution
+		if g isa Seshat.Convolution
 			push!(out, (i -> g.weight[i[4] + 1, i[3] + 1, i[2] + 1, i[1] + 1], 1), (i -> g.bias[i[1] + 1], 1))
-		elseif g isa HistoricalATR.GroupNorm
+		elseif g isa Seshat.GroupNorm
 			push!(out, (i -> g.weight[i[1] + 1], 1), (i -> g.bias[i[1] + 1], 1))
-		elseif g isa HistoricalATR.BidirectionalLSTM
+		elseif g isa Seshat.BidirectionalLSTM
 			for d in (g.forward, g.backward)
 				push!(out, (i -> d.input[i[1] + 1, i[2] + 1], 1), (i -> d.recurrent[i[1] + 1, i[2] + 1], 1), (i -> d.bias[i[1] + 1], 2))
 			end
-		elseif g isa HistoricalATR.Linear
+		elseif g isa Seshat.Linear
 			push!(out, (i -> g.weight[i[1] + 1, i[2] + 1], 1), (i -> g.bias[i[1] + 1], 1))
 		end
 	end
@@ -80,14 +80,14 @@ function runs(mask::BitMatrix)
 	out
 end
 
-@testset "HistoricalATR" begin
+@testset "Seshat" begin
 	@testset "polygon masks as Pillow draws them" begin
-		got = [runs(HistoricalATR.polygon_mask(points(c["points"]), c["width"], c["height"])) for c in FIXTURES["masks"]]
+		got = [runs(Seshat.polygon_mask(points(c["points"]), c["width"], c["height"])) for c in FIXTURES["masks"]]
 		@test got == [Vector{Vector{Int}}(c["runs"]) for c in FIXTURES["masks"]]
 	end
 
 	@testset "Lanczos scaling as Pillow scales" begin
-		got = [HistoricalATR.resize(UInt8.(permutedims(reduce(hcat, c["pixels"]))'), c["width"], c["height"]) for c in FIXTURES["resize"]]
+		got = [Seshat.resize(UInt8.(permutedims(reduce(hcat, c["pixels"]))'), c["width"], c["height"]) for c in FIXTURES["resize"]]
 		@test got == [UInt8.(permutedims(reduce(hcat, c["scaled"]))') for c in FIXTURES["resize"]]
 	end
 
@@ -127,7 +127,7 @@ end
 			[("straight", "In principio erat", "", :above_max_cer), ("bent", "verbum et deus", "", :above_max_cer)]
 		@test summary(align_text(model, page, lines, "In principio erat verbum ⁽et⁾ deus"; max_cer = 0.25, exclude = r"[⁽⁾]")) ==
 			[("straight", "In principio erat", "In principio erat", :kept), ("bent", "verbum ⁽et⁾ deus", "", :excluded)]
-		@test HistoricalATR.restore_characters("Arcus aequales AEB aer", "Arcus æquales ÆB aer", "æÆ", PRINT_EQUIVALENTS) ==
+		@test Seshat.restore_characters("Arcus aequales AEB aer", "Arcus æquales ÆB aer", "æÆ", PRINT_EQUIVALENTS) ==
 			("Arcus æquales ÆB aer", 2, 1)
 
 		texts = Dict("l1" => "In principio erat", "l2" => "verbum et deus")
@@ -143,7 +143,7 @@ end
 		lines, texts = drawn_lines(model, read_image(joinpath(DATA, FIXTURES["page"])))
 		case = FIXTURES["gradient"]
 		loss, difference = against_pytorch(model, lines, texts, NoAutoDiff())
-		@test (ctc_loss(model, lines, texts), [HistoricalATR.encode(model, t) for t in texts]) == (loss, [Int.(l) for l in case["labels"]])
+		@test (ctc_loss(model, lines, texts), [Seshat.encode(model, t) for t in texts]) == (loss, [Int.(l) for l in case["labels"]])
 		@test isapprox(loss, case["loss"]; rtol = 1e-5) && difference < 1e-4
 	end
 
@@ -163,14 +163,14 @@ end
 		case = FIXTURES["adamw"]
 		before = deepcopy(model.layers)
 		layers = Tuple(model.layers)
-		weights = HistoricalATR.weights(layers)
-		optimizer = HistoricalATR.Optimiser(HistoricalATR.Optimisers.AdamW(1e-3, (0.9, 0.999), 0.01), weights)
+		weights = Seshat.weights(layers)
+		optimizer = Seshat.Optimiser(Seshat.Optimisers.AdamW(1e-3, (0.9, 0.999), 0.01), weights)
 		norms = map(lines, texts) do line, text
-			_, gradient = HistoricalATR.batch_gradient(layers, HistoricalATR.padded_lines([line]), [size(line, 2)],
-				[HistoricalATR.encode(model, text)], [nothing])
-			gradients = [g for (g, _) in HistoricalATR.weights(gradient)]
-			norm = HistoricalATR.clip!(gradients, weights, 1.0)
-			HistoricalATR.step!(optimizer, weights, gradients)
+			_, gradient = Seshat.batch_gradient(layers, Seshat.padded_lines([line]), [size(line, 2)],
+				[Seshat.encode(model, text)], [nothing])
+			gradients = [g for (g, _) in Seshat.weights(gradient)]
+			norm = Seshat.clip!(gradients, weights, 1.0)
+			Seshat.step!(optimizer, weights, gradients)
 			norm
 		end
 		@test isapprox(norms, case["norms"]; rtol = 1e-4)
@@ -197,10 +197,10 @@ end
 		mktempdir() do dir
 			changed = deepcopy(model)
 			for layer in changed.layers
-				layer isa HistoricalATR.GroupNorm && (layer.weight .*= 2f0; layer.bias .+= 0.1f0)
+				layer isa Seshat.GroupNorm && (layer.weight .*= 2f0; layer.bias .+= 0.1f0)
 			end
 			saved = load_model(save_model(joinpath(dir, "changed.mlmodel"), changed))
-			@test [w for (w, _) in HistoricalATR.weights(saved.layers)] == [w for (w, _) in HistoricalATR.weights(changed.layers)]
+			@test [w for (w, _) in Seshat.weights(saved.layers)] == [w for (w, _) in Seshat.weights(changed.layers)]
 		end
 	end
 
@@ -208,15 +208,15 @@ end
 		model = load_model(:catmus_medieval)
 		mktempdir() do dir
 			@test read(save_model(joinpath(dir, "same.mlmodel"), model)) == model.file
-			tuned = HistoricalATR.add_labels(model, ["·", "\u0304"], Xoshiro(1))
-			for (w, _) in HistoricalATR.weights(tuned.layers)
+			tuned = Seshat.add_labels(model, ["·", "\u0304"], Xoshiro(1))
+			for (w, _) in Seshat.weights(tuned.layers)
 				w .+= 0.01f0 .* randn(Xoshiro(2), Float32, size(w))
 			end
 			epochs = [(epoch = 1, loss = 1.0, accuracy = 0.9, word_accuracy = 0.7, seconds = 1.0)]
-			lines = [HistoricalATR.TrainingLine(fill(0xff, 40, model.height), "a")]
-			tuned = HistoricalATR.record_training(tuned, epochs, lines)
+			lines = [Seshat.TrainingLine(fill(0xff, 40, model.height), "a")]
+			tuned = Seshat.record_training(tuned, epochs, lines)
 			saved = load_model(save_model(joinpath(dir, "tuned.mlmodel"), tuned))
-			summary(m) = (m.codec, m.height, m.channels, m.vgsl, m.metadata, [w for (w, _) in HistoricalATR.weights(m.layers)])
+			summary(m) = (m.codec, m.height, m.channels, m.vgsl, m.metadata, [w for (w, _) in Seshat.weights(m.layers)])
 			@test summary(saved) == summary(tuned)
 			@test (length(saved.codec), saved.metadata["metrics"], saved.metadata["accuracy"], saved.metadata["one_channel_mode"],
 				length(saved.metadata["codec"]), saved.metadata["vgsl"], saved.metadata["hyper_params"]) ==
@@ -228,8 +228,8 @@ end
 	@testset "The network of Kraken's default segmentation model on a drawn page as PyTorch computes it with one thread" begin
 		model = load_segmenter(:default_segmentation)
 		network = FIXTURES["network"]
-		input, _ = HistoricalATR.segmentation_input(model, read_image(joinpath(DATA, FIXTURES["page"])))
-		output = HistoricalATR.network_output(model, input)
+		input, _ = Seshat.segmentation_input(model, read_image(joinpath(DATA, FIXTURES["page"])))
+		output = Seshat.network_output(model, input)
 		classes, rows, cols = network["size"]
 		@test size(output) == (cols, rows, classes)
 		got = [output[c + 1, r + 1, k] for k in 1:classes, r in network["rows"], c in network["cols"]]
@@ -245,14 +245,14 @@ end
 		width, height = size(stacked, 1), size(stacked, 2) ÷ 4
 		maps = cat((Float32.(stacked[:, (k - 1) * height + 1:k * height]) ./ 255f0 for k in 1:4)...; dims = 3)
 		grey = read_image(joinpath(DATA, case["page"]))[1, :, :]
-		s = HistoricalATR.segment_maps(model, maps, grey, case["width"], case["height"]; path = case["page"])
+		s = Seshat.segment_maps(model, maps, grey, case["width"], case["height"]; path = case["page"])
 		@test ([(l.baseline, l.boundary) for l in s.lines], s.kinds, [r .- 1 for r in s.line_regions], [(r.kind, r.boundary) for r in s.regions]) ==
 			([(points(l["baseline"]), points(l["boundary"])) for l in case["lines"]], [l["kind"] for l in case["lines"]],
 				[Vector{Int}(l["regions"]) for l in case["lines"]], [(r["kind"], points(r["boundary"])) for r in case["regions"]])
 		# the layout after the description of the file (which names Kraken in Kraken's), one tag to a line
 		layout(file, from) = split(replace(strip(split(read(file, String), from)[2]), r">\s*<" => ">\n<"), '\n')
 		# Kraken's reader, like read_page, drops a point that repeats the one before it
-		lines = [(l.id, l.baseline, HistoricalATR.adjacent_unique(l.boundary)) for l in s.lines]
+		lines = [(l.id, l.baseline, Seshat.adjacent_unique(l.boundary)) for l in s.lines]
 		mktempdir() do dir
 			alto = write_alto(joinpath(dir, "page.alto.xml"), s)
 			pagexml = write_page_xml(joinpath(dir, "page.page.xml"), s)
@@ -271,7 +271,7 @@ end
 		cut[:, 108:132, 9:10] .= UInt8[190, 50, 40]
 		characters = [Character(t, s, s, 0.9f0) for (t, s) in (("a", 8), ("b", 12), (" ", 22), ("c", 33), ("d", 37), (" ", 47), ("e", 58), ("f", 62))]
 		colours = word_colours(DrawnRecognizer(), cut, 75, characters)
-		@test (colours, HistoricalATR.colour_runs(Prediction("l", "ab cd ef", characters, colours))) ==
+		@test (colours, Seshat.colour_runs(Prediction("l", "ab cd ef", characters, colours))) ==
 			([:black, :black, :none, :red, :red, :none, :struck, :struck],
 				[Dict("text" => "ab", "colour" => "black"), Dict("text" => " ", "colour" => ""), Dict("text" => "cd", "colour" => "red"),
 					Dict("text" => " ", "colour" => ""), Dict("text" => "ef", "colour" => "struck")])

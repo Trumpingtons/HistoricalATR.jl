@@ -1,8 +1,8 @@
 # Beyond Kraken: the colour of the ink of each word read. Kraken reads a line in grey and returns its text alone; the
 # words a scribe wrote in red (rubrication: running titles, the start of a section, the authorities cited and where to
-# find them) come out as the others, and so do the words struck through with a red line (corrections). HistoricalATR
+# find them) come out as the others, and so do the words struck through with a red line (corrections). Seshat
 # measures, on the line image in colour that Kraken cuts out, the ink under each word read, and tells red ink from
-# black, and black ink struck through in red. Not ported from Kraken: HistoricalATR's own.
+# black, and black ink struck through in red. Not ported from Kraken: Seshat's own.
 
 """
 	INK_LIGHTNESS

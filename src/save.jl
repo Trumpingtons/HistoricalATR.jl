@@ -1,4 +1,4 @@
-# Saving a Kraken recognition model, which Kraken and HistoricalATR read, in either of Kraken's formats: a Core ML file
+# Saving a Kraken recognition model, which Kraken and Seshat read, in either of Kraken's formats: a Core ML file
 # (.mlmodel), the file the model was read from, field by field, with the weights of its network, the number of its output
 # labels, its codec, its VGSL specification and Kraken's metadata as they now are (a model saved as it was read gives that
 # file again, byte for byte); or a safetensors file (.safetensors), as Kraken 7.2 writes it.
@@ -63,7 +63,7 @@ function weight_params(f::Field, values::AbstractArray{Float32}; resized::Bool =
 	rewrite(f.bytes) do g
 		g.number == 1 || return nothing
 		g.wire == 2 && (resized || length(g.bytes) == 4length(values)) ||
-			error("A weight of the model is stored in a form HistoricalATR does not write ($(length(g.bytes)) bytes for $(length(values)) numbers).")
+			error("A weight of the model is stored in a form Seshat does not write ($(length(g.bytes)) bytes for $(length(values)) numbers).")
 		collect(reinterpret(UInt8, htol.(vec(values))))
 	end
 end
@@ -152,7 +152,7 @@ function save_model(path::AbstractString, model::LineRecognizer)
 	extension = lowercase(splitext(path)[2])
 	extension == ".safetensors" && return save_safetensors(path, model)
 	extension == ".mlmodel" || throw(ArgumentError("save_model writes a .safetensors or .mlmodel file, not $(repr(basename(path)))."))
-	isempty(model.file) && throw(ArgumentError("The model was read from safetensors; HistoricalATR writes a Core ML file " *
+	isempty(model.file) && throw(ArgumentError("The model was read from safetensors; Seshat writes a Core ML file " *
 		"only from the one a model was read from. Save it as .safetensors."))
 	save_coreml(path, model)
 end
@@ -203,7 +203,7 @@ function save_coreml(path::AbstractString, model::LineRecognizer)
 							t.number == 5 || return nothing
 							rewrite(t.bytes) do a
 								a.number == 1 || return nothing
-								a.wire == 2 || error("The output shape of the model is stored in a form HistoricalATR does not write.")
+								a.wire == 2 || error("The output shape of the model is stored in a form Seshat does not write.")
 								shape = integers(t.bytes, 1)
 								length(shape) == 4 || error("The output of the model has the shape $(shape), not (batch, labels, height, width).")
 								shape[2] = labels

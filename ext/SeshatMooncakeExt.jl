@@ -1,15 +1,15 @@
 # Mooncake as a backend of fine_tune and ctc_gradient (`backend = AutoMooncake()`): the rule of the bidirectional
-# LSTM in training, whose gradient is HistoricalATR's backpropagation through time (lstm_backward!), as Enzyme's rule
+# LSTM in training, whose gradient is Seshat's backpropagation through time (lstm_backward!), as Enzyme's rule
 # gives it, so that Mooncake does not record the operations of its loops; and Mooncake's tangents read in the form of
 # the layers.
-module HistoricalATRMooncakeExt
+module SeshatMooncakeExt
 
-import HistoricalATR
-using HistoricalATR: BidirectionalLSTM, LSTMDirection, training_lstm, lstm_forward, lstm_backward!
+import Seshat
+using Seshat: BidirectionalLSTM, LSTMDirection, training_lstm, lstm_forward, lstm_backward!
 using Mooncake: Mooncake, CoDual, NoRData, MinimalCtx, ReverseMode, primal, tangent
 
-HistoricalATR.as_layers(x, t::Mooncake.Tangent) = HistoricalATR.as_layers(x, t.fields)
-HistoricalATR.as_layers(x, ::Mooncake.NoTangent) = HistoricalATR.as_layers(x, nothing)
+Seshat.as_layers(x, t::Mooncake.Tangent) = Seshat.as_layers(x, t.fields)
+Seshat.as_layers(x, ::Mooncake.NoTangent) = Seshat.as_layers(x, nothing)
 
 
 Mooncake.@is_primitive MinimalCtx ReverseMode Tuple{typeof(training_lstm), BidirectionalLSTM, Array{Float32, 4}}

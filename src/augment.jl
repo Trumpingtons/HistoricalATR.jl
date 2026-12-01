@@ -206,7 +206,7 @@ function intrusion(rng, x)
 	out
 end
 
-"""Kraken's grayscale, which leaves a grey line, the only kind HistoricalATR reads, as it is."""
+"""Kraken's grayscale, which leaves a grey line, the only kind Seshat reads, as it is."""
 grayscale(rng, x) = x
 
 """Kraken's colour jitter of a grey line: its ink scaled by 0.6 to 1.15."""

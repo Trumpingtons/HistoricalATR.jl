@@ -51,9 +51,9 @@ function load_segmenter(path::AbstractString)
 		layers = nothing
 	end
 	height, width, channels = input_shape(vgsl, path)
-	height > 1 && width == 0 || error("$(path) does not scale its pages to a fixed height, which HistoricalATR requires.")
-	channels in (1, 3) || error("$(path) takes $(channels) channels; HistoricalATR reads models of 1 or 3.")
-	get(metadata, "one_channel_mode", nothing) == "1" && error("$(path) takes binarised pages, which HistoricalATR does not make.")
+	height > 1 && width == 0 || error("$(path) does not scale its pages to a fixed height, which Seshat requires.")
+	channels in (1, 3) || error("$(path) takes $(channels) channels; Seshat reads models of 1 or 3.")
+	get(metadata, "one_channel_mode", nothing) == "1" && error("$(path) takes binarised pages, which Seshat does not make.")
 	layers === nothing && (layers = read_layers(network, path))
 	mapping = Dict{String, Dict{String, Int}}(String(kind) => Dict{String, Int}(String(name) => Int(index) for (name, index) in names)
 		for (kind, names) in json_value(metadata["class_mapping"]))

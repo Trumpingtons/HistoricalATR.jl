@@ -40,7 +40,7 @@ function write_tex(path::AbstractString, pages::AbstractVector{Page}, prediction
 	option = isempty(font_path) ? "" : "[Path=$(rstrip(font_path, '/'))/]"
 	used = isempty(supplement) ? "" : supplement_characters
 	io = IOBuffer()
-	println(io, "% The text read by HistoricalATR.jl, a page to a section and a line of the page to a line: compile with XeLaTeX or Tectonic")
+	println(io, "% The text read by Seshat.jl, a page to a section and a line of the page to a line: compile with XeLaTeX or Tectonic")
 	println(io, "\\documentclass[11pt]{article}")
 	println(io, "\\usepackage[a4paper,margin=25mm]{geometry}")
 	println(io, "\\usepackage{fontspec}")

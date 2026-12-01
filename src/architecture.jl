@@ -5,7 +5,7 @@ const VGSL_ACTIVATIONS = Dict("r" => "ReLU", "t" => "tanh", "s" => "sigmoid", "l
 	"m" => "softmax")
 
 """
-Whether HistoricalATR computes the parsed VGSL block `block`, as `load_model` and `load_segmenter` build it: a
+Whether Seshat computes the parsed VGSL block `block`, as `load_model` and `load_segmenter` build it: a
 convolution neither transposed nor dilated, with ReLU, tanh, sigmoid or no activation; max-pooling, reshape, group
 normalisation and dropout; a bidirectional LSTM, neither summarising nor legacy; and the outputs of labels with the CTC
 loss (`O1c`) and of maps (`O2l`).
@@ -18,7 +18,7 @@ function vgsl_computed(block::VGSLBlock)
 	block.kind in (:maxpool, :reshape, :groupnorm, :dropout)
 end
 
-"""What the block `block` of a VGSL specification computes, in words, and whether HistoricalATR computes it."""
+"""What the block `block` of a VGSL specification computes, in words, and whether Seshat computes it."""
 function vgsl_layer(block::AbstractString)
 	parsed = try
 		only(vgsl_blocks("[1,1,0,1 $(block)]", "the specification"))
@@ -48,7 +48,7 @@ function vgsl_layer(block::AbstractString)
 		m[:dim] == "1" && m[:nl] == "c" ? "Output: $(m[:out]) labels at each step, trained with the CTC loss" :
 			m[:dim] == "2" ? "Output: $(m[:out]) maps of the page" : "Output of $(m[:out]) values"
 	else
-		"A layer of a kind HistoricalATR does not read"
+		"A layer of a kind Seshat does not read"
 	end
 	return (vgsl = String(block), layer = described, computed = computed)
 end
@@ -61,7 +61,7 @@ The architecture of the Kraken model saved at `path`, a Core ML (`.mlmodel`) or 
 of the published model `name` (`:catmus_medieval`, `:default_segmentation`), read without building its network or loading
 its weights into it: its `task`, `"recognition"` or `"segmentation"`; its VGSL specification, `vgsl`; the `height` its
 input is scaled to (0 for none) and its `channels`; its `layers`, each with its block of the specification (`vgsl`),
-what it computes (`layer`), and whether HistoricalATR computes it (`computed`); and for a recognition model its
+what it computes (`layer`), and whether Seshat computes it (`computed`); and for a recognition model its
 `alphabet`, the text of each output label after the blank, in the order of the labels, and its `normalization`, the
 Unicode normalization form its training texts were put in and its alphabet is written in (`:NFD`, `:NFC`, `:NFKD`,
 `:NFKC`, or `nothing` when the file names none), as [`default_normalization`](@ref) gives it for a model loaded; or for

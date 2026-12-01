@@ -1,11 +1,11 @@
-% Pollis Domain Packages: HistoricalATR.jl
-% Compile from this folder with: julia -e 'using PollisTeX; display(compile("HistoricalATR.tex"))'
+% Pollis Domain Packages: Seshat.jl
+% Compile from this folder with: julia -e 'using PollisTeX; display(compile("Seshat.tex"))'
 % The values of How it was checked come from the comparisons with Kraken and PyTorch run on the days the text names.
 \input{vignette_style}
 
 % A package Pollis needs for a page of its own, not one that reproduces a paper: its own header, key facts and credit
 \renewcommand{\vignetteauthor}{Antonio Saragga Seabra}
-\renewcommand{\vignettedate}{29 November 2026}
+\renewcommand{\vignettedate}{1 December 2026}
 \renewcommand{\vignettelicense}{MIT}
 \fancyfoot[L]{\footnotesize\color{soft}\textbf{Pollis}\enspace Domain Packages\enspace·\enspace\nmtheme}
 \renewcommand{\nmhead}[3]{%
@@ -47,7 +47,7 @@
 \emergencystretch=3em
 
 \nmhead{Automated Text Recognition}
-  {HistoricalATR: automated text recognition of historical documents in Julia}
+  {Seshat: reading historical manuscripts and printed books in Julia}
   {Kraken's segmentation, recognition and fine-tuning, with its models, without Python}
 
 \factsheet
@@ -58,15 +58,18 @@
    recognition model of Old and Middle French, Latin, Spanish, Italian and other languages; CATMuS-Print, a Kraken
    model of printed books from the 16th to the 21st century; or any Kraken recognition model saved as a Core ML file
    (\texttt{.mlmodel}) or in safetensors (\texttt{.safetensors}), Kraken 7.2's default.}
-  {\package{HistoricalATR}{https://github.com/Trumpingtons/HistoricalATR.jl}, MIT. It computes the networks with
+  {\package{Seshat}{https://github.com/Trumpingtons/Seshat.jl}, MIT. It computes the networks with
    NNlib.jl, their gradient by a backward pass written by hand (or with Enzyme.jl) and the steps of training with
    Optimisers.jl, reads page files with
    EzXML.jl and images with FileIO.jl, and draws outlines with LibGEOS.jl.}
   {Recognition against Kraken 7.2 on the 7,059 lines of the ICDAR 2026 test set: the same text on every line.
    Segmentation on its 91 pages: the same 6,924 lines, with the same baselines, outlines, regions and reading order,
    to the pixel. Training against PyTorch: the gradient of every weight within a few millionths of its largest value,
-   and two steps of AdamW within 0.00015 of the largest change. A fine-tuned model saved by HistoricalATR is read by
-   Kraken, its probabilities within 0.0000016 of HistoricalATR's.}
+   and two steps of AdamW within 0.00015 of the largest change. A fine-tuned model saved by Seshat is read by
+   Kraken, its probabilities within 0.0000016 of Seshat's.}
+
+\noindent\emph{Seshat, the ancient Egyptian goddess of writing and record-keeping, was the Mistress of Scribes and
+the Lady of the House of Books.}
 
 \nmsection{The models}
 Kraken is an engine of automatic text recognition for historical documents (\nmcite{kiessling2019}{Kiessling, 2019};
@@ -78,7 +81,7 @@ models read a line image as a sequence of columns with convolutions and bidirect
 classification (CTC, \nmcite{graves2006}{Graves, Fernández, Gomez and Schmidhuber, 2006}). CATMuS Medieval, of
 \nmcite{pinche2026}{Pinche et al. (2026)}, is one of them, trained on the CATMuS Medieval corpus
 (\nmcite{clerice2024}{Clérice et al., 2024}): its transcriptions are graphematic, abbreviations kept as
-written and each diacritic a character of its own (NFD). HistoricalATR reads both models from the files in which
+written and each diacritic a character of its own (NFD). Seshat reads both models from the files in which
 Kraken saves them, Core ML or safetensors, and does with them what Kraken 7.2 does. Neither is bundled with the package: Kraken's default segmentation model, published
 with Kraken under the Apache 2.0 licence, is downloaded from Kraken's repository as Kraken 7.2 ships it, and CATMuS
 Medieval, under the Creative Commons Attribution 4.0 licence, from Zenodo, each checked by its SHA-256 checksum, and
@@ -87,7 +90,7 @@ both keep their licences.
 \nmsection{From a page image to its text}
 \begin{valuetable}{@{}P{25mm} P{40mm} L@{}}
 Step & Function & What it computes \\ \midrule
-Architecture & \fn{model\_specification}, \fn{model\_path} & A model's layers read from its file without building its network: its task, its VGSL specification, each layer with what it computes and whether HistoricalATR computes it, and its alphabet or the kinds of object it finds; and the file of a published model, downloaded once \\
+Architecture & \fn{model\_specification}, \fn{model\_path} & A model's layers read from its file without building its network: its task, its VGSL specification, each layer with what it computes and whether Seshat computes it, and its alphabet or the kinds of object it finds; and the file of a published model, downloaded once \\
 Models & \fn{load\_segmenter}, \fn{load\_model} & The two models, downloaded once, Kraken's default segmentation model (\fn{:kraken\_default}) from Kraken's repository (5 MB) and CATMuS Medieval (\fn{:catmus\_medieval}) from Zenodo (16 MB), each checked by its SHA-256 checksum; \fn{load\_model} with a path reads any Kraken recognition model, from a Core ML or safetensors file \\
 Lines & \fn{segment}, \fn{write\_alto}, \fn{write\_page\_xml} & The text lines and regions of a page image, each line with its baseline and outline, in reading order, written to an ALTO or PAGE file as Kraken writes it \\
 Page file & \fn{read\_page}, \fn{read\_image}, \fn{page\_files} & The image and text lines of an ALTO or PAGE file, each with its baseline, outline and transcription, as Kraken's \texttt{XMLPage} reads them (the image also found in the folder above), and the pages of a document, a file or the files of a folder in the order of their names, digits taken as numbers \\
@@ -102,12 +105,12 @@ Description & \fn{write\_model\_summary} & A JSON description of a recognition o
 \end{valuetable}
 
 \nmsub{Use}
-HistoricalATR is installed from its repository, with \texttt{Pkg.add(url =
-"https://github.com/Trumpingtons/HistoricalATR.jl")}. Julia started with \texttt{-t auto} reads the lines and trains on
+Seshat is installed from its repository, with \texttt{Pkg.add(url =
+"https://github.com/Trumpingtons/Seshat.jl")}. Julia started with \texttt{-t auto} reads the lines and trains on
 every core. A page with an ALTO or PAGE file is read from it, \texttt{recognize(model, read\_page("folio\_12r.xml"))};
 a page image alone is segmented first:
 {\small\begin{verbatim}
-using HistoricalATR
+using Seshat
 
 segmenter = load_segmenter(:default_segmentation)
 image = read_image("folio_12r.jpg")
@@ -160,7 +163,7 @@ back to the page, and \fn{segment} draws from them what Kraken's \texttt{blla.se
 \end{itemize}
 
 \nmsub{What is Kraken's and what is Julia's}
-Kraken's default segmentation model comes from Kraken; everything that runs it in HistoricalATR is Julia, apart from one library of geometry and the
+Kraken's default segmentation model comes from Kraken; everything that runs it in Seshat is Julia, apart from one library of geometry and the
 general libraries that read images and files.
 \begin{itemize}
 \item \textbf{The model.} Kraken's default segmentation model is a trained neural network. Its file, \texttt{blla.mlmodel} (5 MB), holds the network's
@@ -178,7 +181,7 @@ general libraries that read images and files.
   PyTorch is needed or called.
 \item \textbf{From the maps to the lines.} In Kraken this is Python code (\texttt{kraken/lib/segmentation.py} and
   \texttt{kraken/lib/vgsl/spred.py}) that relies on NumPy, on SciPy's image filters, on scikit-image's ridge filter,
-  skeletons, paths of least cost and drawing, on Pillow and on Shapely. In HistoricalATR it is ported to Julia:
+  skeletons, paths of least cost and drawing, on Pillow and on Shapely. In Seshat it is ported to Julia:
   \texttt{baselines.jl} (Kraken's \texttt{vectorize\_lines}), \texttt{outlines.jl}
   (\texttt{calculate\_polygonal\_environment}), \texttt{regions.jl} (\texttt{vectorize\_regions}, the reading order
   and the sequence of \texttt{blla.segment}) and \texttt{filters.jl} (the filters of SciPy and scikit-image, computed as
@@ -186,7 +189,7 @@ general libraries that read images and files.
 \item \textbf{What is not Julia.} The geometry of the outlines and regions, its unions, buffers, offset curves,
   intersections and STR tree, goes through LibGEOS.jl to GEOS, a library written in C++, the same library that
   Kraken's Shapely calls. Its results depend on its version: with GEOS 3.13.1, the version Shapely 2.1 is built with,
-  the outlines and regions are Kraken's to the pixel; HistoricalATR takes the GEOS of the Julia environment it is
+  the outlines and regions are Kraken's to the pixel; Seshat takes the GEOS of the Julia environment it is
   installed in (see \emph{What the check does not cover}). As in Kraken, a few general libraries below the package are
   written in C: the page images are decoded by libjpeg-turbo and libpng (through ImageIO.jl), ALTO and PAGE files are
   read by libxml2 (through EzXML.jl), and the larger matrix products, those of the convolutions and of the LSTM layers'
@@ -200,7 +203,7 @@ general libraries that read images and files.
   outline left white, as Kraken cuts a line with Pillow; the line is then turned to grey, scaled to 120 pixels high
   for CATMuS Medieval by Lanczos filtering, padded with 16 pixels at each end, and inverted, as Kraken prepares it.
   Pillow's arithmetic, as Pillow is compiled for Apple silicon, fuses each product and sum into one rounding, and
-  HistoricalATR does too.
+  Seshat does too.
 \item \textbf{Network.} The convolutions, max-pooling, reshaping, bidirectional LSTM layers and output layer of the
   model's VGSL specification, with the weights laid out as Kraken loads them into PyTorch.
 \item \textbf{Decoding.} The greedy CTC decoding: the label of highest probability at each column, repeats merged and
@@ -255,7 +258,7 @@ The model writes only these 251 characters: one it lacks is read only once the m
 alphabet (\texttt{resize = :union}).
 
 The file is thus the blueprint of the network, its layers; the numbers that fill it, its weights; and the key to its
-output, its alphabet. HistoricalATR reads all three: \fn{load\_model} builds the network from the description in the file, so that another Kraken model built of the
+output, its alphabet. Seshat reads all three: \fn{load\_model} builds the network from the description in the file, so that another Kraken model built of the
 same kinds of layer is read in the same way; the network is not written into the package. Each layer computes as Kraken computes it with
 PyTorch. The convolutions, max-poolings and activations are those of NNlib.jl, the library of neural-network functions
 on which Flux.jl and Lux.jl are built; neither framework is used. The reshape, the dropout and the output layer are
@@ -264,7 +267,7 @@ weights are computed at once, by BLAS, and the recurrent step, column after colu
 hand, since that small product costs more on BLAS's threads than it saves. The probabilities are then decoded by the
 greedy CTC decoding.
 
-\textbf{The Kraken models HistoricalATR reads.} HistoricalATR computes the kinds of layer of Kraken's default
+\textbf{The Kraken models Seshat reads.} Seshat computes the kinds of layer of Kraken's default
 specifications, those of CATMuS Medieval and of Kraken's default segmentation model, a subset of those Kraken's VGSL describes (Kraken 7.2,
 \texttt{kraken/lib/vgsl/model.py}). \fn{load\_model} and \fn{load\_segmenter} read a model file, Core ML or
 safetensors, built of these layers alone; a model with another kind of layer stops as it is read, with an error
@@ -285,12 +288,12 @@ Structure & Layers in series (\texttt{[...]}) & Parallel blocks (\texttt{(...)})
 \noindent Most Kraken models are trained with Kraken's default specifications and are read; models of a VGSL of
 their own, or of another program than Kraken, are not. \fn{model\_specification} tells which before a model is
 loaded: it reads the file's VGSL specification and alphabet, or kinds of object, without building the network, and
-gives each layer, a block of the specification, with what it computes in words and whether HistoricalATR computes it,
+gives each layer, a block of the specification, with what it computes in words and whether Seshat computes it,
 and, for a recognition model, the Unicode normalization form its alphabet is written in.
 {\small\begin{verbatim}
 spec = model_specification(:catmus_medieval)
 spec.vgsl                                  # the specification, a block to a layer
-all(layer -> layer.computed, spec.layers)  # true: HistoricalATR computes every layer
+all(layer -> layer.computed, spec.layers)  # true: Seshat computes every layer
 spec.normalization                         # :NFD
 wanted = count_characters(read("transcription.txt", String), spec.normalization)
 filter(((c, n),) -> !(string(c) in spec.alphabet), wanted)  # characters the model never reads
@@ -335,9 +338,9 @@ leftmost first, where Unicode keeps a text in logical order, the order of readin
 with its own implementation of the Unicode Bidirectional Algorithm (UAX \#9, after Unicode 17.0.0, without rules P1 and
 L3): \texttt{ketos train} puts each transcription in display order before encoding it, and \texttt{kraken ocr} puts
 the text read back in logical order, each character with its columns and confidence (both \texttt{-{}-reorder}, on by
-default, with the base direction of \texttt{-{}-base-dir}, \texttt{L}, \texttt{R} or \texttt{auto}). HistoricalATR
+default, with the base direction of \texttt{-{}-base-dir}, \texttt{L}, \texttt{R} or \texttt{auto}). Seshat
 does both, with a port of Kraken's implementation, rule by rule, and of its tables of Unicode 17.0.0 (the module
-\texttt{HistoricalATR.Bidi}): \fn{recognize} puts each line read in logical order, each character keeping its columns
+\texttt{Seshat.Bidi}): \fn{recognize} puts each line read in logical order, each character keeping its columns
 and confidence, and \fn{fine\_tune} puts each transcription in display order before encoding it, both with
 \texttt{reorder = true}, the default, and \texttt{base\_direction}, \texttt{:L}, \texttt{:R} or \texttt{nothing},
 ketos's \texttt{auto}, the direction of the first strong character. As in Kraken, validation compares the text the
@@ -367,7 +370,7 @@ left, whatever its characters, as Kraken's documentation advises: the base direc
 \nmsection{Beyond Kraken: words in red ink, and struck through in red}
 Kraken reads a line in grey and returns its characters alone, and CATMuS Medieval reads a single grey channel; the
 words a scribe or rubricator wrote in red, such as a running title, the start of a section, or the name of an authority
-cited and the place cited, come out as the others. HistoricalATR measures the colour of the ink of each word read on the
+cited and the place cited, come out as the others. Seshat measures the colour of the ink of each word read on the
 line image in colour that it cuts out to read the line, which is no part of Kraken. The paper is the median colour of
 the line image; a pixel is ink when it is darker than 0.8 of the paper's lightness, or red; and red when its red is at
 least 0.55 of the paper's and its green and blue at most 0.65 and 0.75 of its own red. A word, the characters between
@@ -498,7 +501,7 @@ write_texts("p024.alto.xml", "p024.gt.xml", aligned)
   distorted at random before each step, as Kraken 7.2 distorts it (below). The validation lines are not distorted.
 \item \textbf{Loss.} The log-softmax of the output and PyTorch's CTC loss, summed over the lines of the batch, an
   impossible alignment counted as zero, computed in single precision by PyTorch's forward and backward recursions.
-\item \textbf{Gradient.} By the backward pass of each layer of the network, written in HistoricalATR, by default, or
+\item \textbf{Gradient.} By the backward pass of each layer of the network, written in Seshat, by default, or
   by reverse-mode automatic differentiation (below), each line of a batch on one of Julia's threads. Dropout is as the model specifies it: CATMuS Medieval drops a tenth of the channels, whole, after each convolution and each of its
   first two LSTM layers, and half of the values before its output layer. The masks come from a seed drawn for each
   line, so a step can be repeated.
@@ -516,7 +519,7 @@ write_texts("p024.alto.xml", "p024.gt.xml", aligned)
 AdamW, of \nmcite{loshchilov2019}{Loshchilov and Hutter (2019)}, is Kraken's default optimiser: the step of Adam
 (\nmcite{kingma2015}{Kingma and Ba, 2015}), with a weight decay that is not scaled by it. \fn{fine\_tune} takes it from
 Optimisers.jl, whose \texttt{AdamW} applies PyTorch's rule. Kraken's LSTM layers have two biases for each gate, which
-always add up, and HistoricalATR keeps their sum: AdamW is given half the sum and its step is counted twice, which is
+always add up, and Seshat keeps their sum: AdamW is given half the sum and its step is counted twice, which is
 what PyTorch's two steps add up to, decay included, and the sum is counted twice in the norm of the gradient that is
 clipped.
 
@@ -533,13 +536,13 @@ and RMSProp's are. Kraken's other optimisers, Adam, SGD and RMSprop, are rules o
 As in ketos, all off by default. \texttt{learning\_rate} sets the rule's learning rate (\texttt{-{}-lrate}).
 \texttt{warmup} raises it over that many steps (\texttt{-{}-warmup}) as Kraken does: Kraken sets the rate of each
 step after the step before, so its first step is at the full rate and the next at $1/n$, $2/n$ and so on of it, up to
-the whole; HistoricalATR does the same, so that a warmup trains as ketos's does. \texttt{schedule = :cosine} is
+the whole; Seshat does the same, so that a warmup trains as ketos's does. \texttt{schedule = :cosine} is
 PyTorch's cosine annealing (\texttt{-{}-schedule cosine}), stepped at the end of each epoch once the warmup is over:
 the rate falls from \texttt{learning\_rate} to \texttt{cosine\_minimum}, $10^{-6}$, over \texttt{cosine\_epochs},
 10, Kraken's defaults, and rises again after them, as PyTorch's does. \texttt{schedule} may also be any function of
 the step, numbered from 1, that gives its learning rate, such as \texttt{t -> 1e-3 * 0.99\^{}t} or a schedule of
 ParameterSchedulers.jl, whose schedules are called that way and compose a warmup of their own; it gives the rate of
-every step, so \texttt{learning\_rate} and \texttt{warmup} are not given with it. HistoricalATR does not depend on
+every step, so \texttt{learning\_rate} and \texttt{warmup} are not given with it. Seshat does not depend on
 ParameterSchedulers.jl for that.
 
 Kraken's other schedules are PyTorch's too, at Kraken's defaults. \texttt{:exponential} multiplies the rate by
@@ -550,7 +553,7 @@ the rate is multiplied by \texttt{plateau\_factor}, 0.1. \texttt{:one\_cycle} is
 number of epochs: the rate rises from a 25th of \texttt{learning\_rate} to it over the first 30\% of the cycle and
 falls along a cosine to a 250,000th of it, while the first beta of AdamW falls from 0.95 to 0.85 and rises back.
 Kraken counts the cycle as the epochs times the number of training lines, not of batches, so that with batches of
-more than one line the cycle is cut short, and HistoricalATR counts it the same. Adam's correction of its first
+more than one line the cycle is cut short, and Seshat counts it the same. Adam's correction of its first
 moment is then Optimisers.jl's, the product of the betas of the steps, where PyTorch's is the current beta to the
 power of the steps, a difference that only a cycled beta makes. \texttt{freeze\_backbone} trains only the
 output layer over that many steps (\texttt{-{}-freeze-backbone}): every layer before it, the backbone, keeps its
@@ -581,7 +584,7 @@ Ruling & 0.15 & One or two faint ruled lines, 1 to 2 pixels wide, at 10\% to 30\
   pixels across the line \\
 Intrusion & 0.20 & The ascenders and descenders of the neighbouring lines: at the top, the bottom or both, a band of
   8\% to 22\% of the height filled with the line itself, shifted by 65\% to 90\% of its height \\
-Greyscale & 0.25 & A colour line made grey; a grey line, the only kind HistoricalATR reads, is left as it is \\
+Greyscale & 0.25 & A colour line made grey; a grey line, the only kind Seshat reads, is left as it is \\
 Colour & 0.30 & Brightness, contrast, saturation and hue of a colour line; on a grey line, the ink scaled by 0.6 to
   1.15 \\
 Gamma & 0.25 & The line, dark on light, raised to a power of 0.6 to 1.6 \\
@@ -606,7 +609,7 @@ The lines of a batch are differentiated at the same time, one on each of Julia's
 processor busy only when it has a line for each core. \texttt{batch\_size = :auto}, the default, is therefore the
 number of the computer's cores (\texttt{Sys.CPU\_THREADS}), with Julia started with a thread on each
 (\texttt{julia -t auto}); a batch of 1, ketos's default, would leave all cores but one idle, since PyTorch shares the
-work of one line among its threads and HistoricalATR does not. A batch of a given size gives the same model on every
+work of one line among its threads and Seshat does not. A batch of a given size gives the same model on every
 computer, whatever its cores; \texttt{:auto} gives a computer with other cores other batches, and so another model,
 so a fine-tuning that is to be repeated elsewhere names its number. CATMuS Medieval was trained with batches of 64.
 
@@ -617,7 +620,7 @@ which they finish do not change the sum.
 
 \nmsub{The gradient}
 \texttt{backend = NoAutoDiff()}, the default, computes the gradient by the backward pass of each layer, written in
-HistoricalATR: the forward pass of a line keeps what each layer's backward pass needs, and the backward pass goes from
+Seshat: the forward pass of a line keeps what each layer's backward pass needs, and the backward pass goes from
 the gradient of the CTC loss with respect to the output back to the first convolution. A convolution's is NNlib's
 gradients of its filters and of its input, through the derivative of its activation; a dropout's, its mask again; a
 max-pooling's, NNlib's, to the largest value of each window; the reshape's, each value moved back where it came
@@ -659,7 +662,7 @@ writes in either format.
 PyTorch's layout, named as Kraken names them (\texttt{<prefix>.nn.<layer>.<module>.<weight>}), with Kraken's metadata
 (\texttt{kraken\_meta}), the codec and the VGSL specification as they now are, whatever file the model was read from,
 so that a Core ML model is converted, as Kraken's \texttt{convert\_models} converts it. PyTorch keeps two biases for
-each direction of an LSTM, the input's and the recurrent's, which HistoricalATR adds into one; they are written as they
+each direction of an LSTM, the input's and the recurrent's, which Seshat adds into one; they are written as they
 were read, each with half of the change of their sum, as PyTorch, which gives both the same gradient, changes each (a
 Core ML file keeps only the sum, which Kraken loads as the recurrent bias, the input bias 0). As \texttt{.mlmodel}, for
 a model read from a Core ML file, it writes that file, field by field: the weights of each layer, the number of output
@@ -674,7 +677,7 @@ specification, which Kraken keeps in its metadata too. The parameters of the mod
 texts as before. ketos, with one epoch on two Czech pages, wrote a model without them and with \texttt{metrics} empty.
 
 \nmsection{Models of other kinds}
-\fn{recognize}, \fn{fine\_tune} and \fn{segment} work with any model that implements HistoricalATR's interface.
+\fn{recognize}, \fn{fine\_tune} and \fn{segment} work with any model that implements Seshat's interface.
 Kraken's models, from either of its formats, are \fn{LineRecognizer} and \fn{BaselineSegmenter}.
 
 \begin{valuetable}{@{}P{38mm} L@{}}
@@ -693,7 +696,7 @@ Function & What the model provides \\ \midrule
 \fn{segment\_output} & The lines and regions of the page read from that output \\
 \end{valuetable}
 
-\fn{fine\_tune} trains with the CTC loss. Each layer computes its forward pass in training and, for HistoricalATR's own
+\fn{fine\_tune} trains with the CTC loss. Each layer computes its forward pass in training and, for Seshat's own
 backward pass, its backward pass; a model whose layers have no backward pass of their own is trained with Enzyme or
 Mooncake (\fn{backend}).
 
@@ -702,7 +705,7 @@ A port is faithful when it gives what the original gives on the same input. On 2
 segmentation were run in Julia and in Kraken on the test set of the ICDAR 2026 Competition on Multilingual Medieval
 Handwriting Recognition (\nmcite{clerice2026}{Clérice and Kiessling, 2026}). On 28 November 2026 the loss, its
 gradient and two steps of training were compared with PyTorch on two lines of a drawn page, and a model saved by
-HistoricalATR was read by Kraken.
+Seshat was read by Kraken.
 \begin{valuetable}{@{}P{25mm} L@{}}
  & The comparison \\ \midrule
 Data & The 91 pages of the test set, in French, Latin, Spanish, Occitan and Czech, with their 7,059 lines in ALTO files; and a page drawn with two lines of Latin, one with a straight baseline and one with a bent one \\
@@ -720,10 +723,10 @@ Text & \fn{recognize} reads the same text as Kraken's \texttt{rpred} on all 7,05
 Segmentation & From the 91 page images, the same 6,924 lines as \texttt{blla.segment}, with the same baselines, outlines, regions and reading order, to the pixel \\
 Loss and gradient & On the two drawn lines as one batch, the loss 18.6386299 against PyTorch's 18.6385670, a relative 0.0000034, and the gradient of each of CATMuS Medieval's 34 weight tensors within a few millionths of its largest value (0.0000037 for the median tensor), 0.000030 in the first convolution, which sums over every pixel of the lines: by the backward pass written by hand, by Enzyme and by Mooncake alike \\
 Two steps of AdamW & On the two lines one after the other, with a weight decay of 0.01: the norms of the gradients before clipping 197.0978 and 350.3734 (350.3733 with Enzyme), against PyTorch's 197.0919 and 350.3677; the change of every weight within 0.00012 of the largest change of its tensor (0.00015 with Enzyme) \\
-Saving & CATMuS Medieval saved unchanged: its file, byte for byte. Saved with two labels added and every weight changed: read back by Kraken with the same codec, specification and metadata, and both drawn lines read as HistoricalATR reads them, the probabilities within 0.0000016 \\
+Saving & CATMuS Medieval saved unchanged: its file, byte for byte. Saved with two labels added and every weight changed: read back by Kraken with the same codec, specification and metadata, and both drawn lines read as Seshat reads them, the probabilities within 0.0000016 \\
 \end{valuetable}
 
-The package's tests compare HistoricalATR with values that Pillow 13 and Kraken 7.2 computed: polygon masks, Lanczos
+The package's tests compare Seshat with values that Pillow 13 and Kraken 7.2 computed: polygon masks, Lanczos
 scaling, the reading of ALTO and PAGE files, the lines of a small drawn page, cut, prepared and read, the CTC loss of
 Kraken's training on those lines, its gradient and two steps of training, the gradient of a small network with group
 normalisation that Kraken built, the segmentation model's network on that page, and the lines, regions and ALTO file Kraken makes from
@@ -747,10 +750,10 @@ Task 1, as the competition publishes Kraken's & 9.30\% & 32.24\% \\
 \nmsub{What the check does not cover}
 \begin{itemize}
 \item \textbf{Other processors.} The images and outlines follow the arithmetic of Pillow, NumPy and GEOS as compiled
-  for Apple silicon. Kraken on a machine whose Pillow does not fuse products and sums can differ from HistoricalATR by
+  for Apple silicon. Kraken on a machine whose Pillow does not fuse products and sums can differ from Seshat by
   one grey level at a few pixels on an outline's edge.
 \item \textbf{Other versions of GEOS.} The outlines and regions were compared with GEOS 3.13.1, the version Shapely 2.1
-  is built with. HistoricalATR.jl takes the GEOS of the Julia environment it is installed in. With GEOS 3.15.0, on the
+  is built with. Seshat.jl takes the GEOS of the Julia environment it is installed in. With GEOS 3.15.0, on the
   same 91 pages, the lines and baselines are Kraken's, but only 2 of the 6,924 outlines and the regions of only 10 of the 91 pages.
 \item \textbf{Other models.} Recognition was compared with CATMuS Medieval and segmentation with Kraken's default segmentation model. The gradient
   of group normalisation was compared on a small network that Kraken built, not on a trained model with it.
@@ -764,13 +767,13 @@ Early printed books are read as manuscripts are, line by line. The first edition
 (\nmcite{newton1687}{Newton, 1687}), in Latin, in roman and italic type, with the long s, æ and œ, the abbreviation q;
 for \emph{-que}, woodcut diagrams with lettered points set into the text and mathematics in the line, is read with
 CATMuS-Print (Large), a Kraken model of printed books of the 16th to the 21st century (\nmcite{gabay2024}{Gabay and
-Clérice, 2024}), whose layers, with group normalisations after its convolutions, HistoricalATR reads and trains. The
+Clérice, 2024}), whose layers, with group normalisations after its convolutions, Seshat reads and trains. The
 page images are the Internet Archive's scan of the Boston Public Library's copy; the text, the keyboarded edition of
 EEBO-TCP (A52251, CC0), transcribed from another copy, which writes s for ſ, ae for æ and oe for œ, keeps the hyphens
 at the ends of lines but not the line breaks, and leaves out the running heads, catchwords and signatures.
 
 \nmsub{Reading}
-On six pages (6, 9, 37, 57, 141 and 176), HistoricalATR reads all 229 lines that Kraken 7.2 found with its default segmentation model as Kraken
+On six pages (6, 9, 37, 57, 141 and 176), Seshat reads all 229 lines that Kraken 7.2 found with its default segmentation model as Kraken
 reads them, the same text on every line, with CATMuS-Print and with two other models, McCATMuS (\nmcite{chague2024}{Chagué, 2024}) and CATMuS Medieval.
 Against TCP's text, the lines of each page joined in reading order and both texts folded to TCP's conventions,
 CATMuS-Print reads the text lines of the four plain pages with a character error rate of 0.54\% (word error rate
@@ -802,16 +805,16 @@ normalisation; the lines the alignment leaves out, the hardest, are not among th
 conventions where they are not the page's, such as s for ſ.
 Saved by \fn{save\_model} as a Core ML file, the fine-tuned model is read by Kraken 7.2, with its 221 characters
 and the metadata of its training, and Kraken reads the 191 lines that Kraken's default segmentation model finds on pages 9, 37, 141, 306 and 478
-with the same text as HistoricalATR, on every line.
+with the same text as Seshat, on every line.
 
 \nmsection{Glossary}
 {\small
 \begin{description}[leftmargin=0pt, itemsep=2pt, parsep=0pt, font=\bfseries]
 \item[Activation] The function applied to each value a layer computes, such as ReLU, which keeps a positive value and sets a negative one to zero; each convolution of CATMuS Medieval is followed by ReLU.
 \item[AdamW] The optimiser of fine-tuning: the step of Adam (\nmcite{kingma2015}{Kingma and Ba (2015)}), scaled for each weight by running averages of its gradients and of their squares, with a weight decay applied to the weights directly (\nmcite{loshchilov2019}{Loshchilov and Hutter (2019)}).
-\item[ALTO] Analyzed Layout and Text Object, an XML schema for the text read on a digitised page and its layout: the page, its blocks, lines and words, each with its place on the image. It was made in the European project METAe and is kept by an editorial board with the Library of Congress; libraries use it for the text of the pages they digitise. HistoricalATR.jl reads and writes ALTO with its coordinates in pixels.
+\item[ALTO] Analyzed Layout and Text Object, an XML schema for the text read on a digitised page and its layout: the page, its blocks, lines and words, each with its place on the image. It was made in the European project METAe and is kept by an editorial board with the Library of Congress; libraries use it for the text of the pages they digitise. Seshat.jl reads and writes ALTO with its coordinates in pixels.
 \item[Architecture] The layers of a neural network, their kinds, sizes and order, before any training; Kraken writes it in VGSL. Two models of one architecture differ only in their weights.
-\item[Automatic differentiation] The computation of the gradient of a function by the computer, from the code that computes the function. Enzyme and Mooncake do it in Julia (\nmcite{moses2020}{Moses and Churavy (2020)}); HistoricalATR.jl computes the gradient by default with a backward pass written for each of its layers.
+\item[Automatic differentiation] The computation of the gradient of a function by the computer, from the code that computes the function. Enzyme and Mooncake do it in Julia (\nmcite{moses2020}{Moses and Churavy (2020)}); Seshat.jl computes the gradient by default with a backward pass written for each of its layers.
 \item[Automatic text recognition (ATR)] The reading of the text in images by computer. Optical character recognition (OCR) is the older name, first for printed text, and handwritten text recognition (HTR) the name for handwriting; ATR covers both.
 \item[Baseline] The line on which the letters of a text line stand, below which only descenders, such as those of p and q, reach; given as a few points on the page image.
 \item[Baseline layout analysis] Segmentation that finds each text line by its baseline first, and then its outline (\nmcite{kiessling2020}{Kiessling (2020)}). Kraken's code for it is \texttt{blla.py}, after which the file of its default segmentation model, \texttt{blla.mlmodel}, is named.
@@ -829,18 +832,18 @@ with the same text as HistoricalATR, on every line.
 \item[Dropout] In training, a layer that sets values, or whole channels, to zero at random, so that the network does not rely on any one of them; it changes nothing when the model reads.
 \item[Epoch] One pass of training over all the training lines.
 \item[eScriptorium] An open-source web platform for transcribing documents, from the École Pratique des Hautes Études in Paris, which segments and reads pages with Kraken and exports ALTO and PAGE files.
-\item[Fine-tuning] The training of a model already trained, on new lines, such as a few transcribed pages of one manuscript, from its weights rather than from random ones: \texttt{ketos train -i} in Kraken, \texttt{fine\_tune} in HistoricalATR.jl.
-\item[GEOS] A library of plane geometry, written in C++, which Kraken calls through Shapely and HistoricalATR.jl through LibGEOS.jl, for the outlines of the lines.
+\item[Fine-tuning] The training of a model already trained, on new lines, such as a few transcribed pages of one manuscript, from its weights rather than from random ones: \texttt{ketos train -i} in Kraken, \texttt{fine\_tune} in Seshat.jl.
+\item[GEOS] A library of plane geometry, written in C++, which Kraken calls through Shapely and Seshat.jl through LibGEOS.jl, for the outlines of the lines.
 \item[Gradient] How fast the loss changes with each weight, which says in which direction to change the weights to lower the loss; fine-tuning computes it with a backward pass through the layers, from the last to the first.
 \item[Graphematic transcription] A transcription of the letters and signs as they are written, abbreviations not expanded, each mark a character of its own, as the CATMuS guidelines transcribe.
 \item[Greedy decoding] The reading of the network's output by taking at each step the label of highest probability, merging repeats and leaving out blanks.
 \item[Ground truth] The transcription of a page's lines, checked by people, on which a model is trained or against which it is measured; usually in ALTO or PAGE files, with the baseline and outline of each line.
 \item[Group normalisation] A layer that rescales the channels of an image, in groups, to a mean of 0 and a variance of 1, and then by factors learned in training; Kraken's default segmentation model has six.
 \item[ketos] Kraken's command-line program for training, fine-tuning and testing models.
-\item[Kraken] An open-source program, in Python on PyTorch, for the automatic text recognition of historical documents and of scripts other than Latin (\nmcite{kiessling2019}{Kiessling (2019)}): it segments pages, reads their lines with recognition models, and trains models with ketos. HistoricalATR.jl follows its version 7.2.
+\item[Kraken] An open-source program, in Python on PyTorch, for the automatic text recognition of historical documents and of scripts other than Latin (\nmcite{kiessling2019}{Kiessling (2019)}): it segments pages, reads their lines with recognition models, and trains models with ketos. Seshat.jl follows its version 7.2.
 \item[Kraken's default segmentation model] The trained network with which Kraken finds text lines unless it is given another; its file, \texttt{blla.mlmodel} (5 MB), is published with Kraken under the Apache 2.0 licence.
 \item[Label] One of the outputs of a recognition network at each step, standing for a character of the codec, or for the blank.
-\item[Lanczos filtering] A way of resizing an image in which each new pixel is computed from the old pixels around it; Kraken scales the line images with Pillow's, and HistoricalATR.jl computes it as Pillow does.
+\item[Lanczos filtering] A way of resizing an image in which each new pixel is computed from the old pixels around it; Kraken scales the line images with Pillow's, and Seshat.jl computes it as Pillow does.
 \item[Layer] One stage of a neural network, such as a convolution or an LSTM, which computes its output from the output of the stage before it.
 \item[Learning rate] How far the weights move at each step of training, in the direction the optimiser gives.
 \item[Line image] The image of one text line, cut out of the page along its outline, straightened along its baseline and scaled to the height the recognition model reads, 120 pixels for CATMuS Medieval.

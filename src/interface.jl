@@ -1,4 +1,4 @@
-# The interface of the models HistoricalATR reads: what a recognition model and a segmentation model each provide, so
+# The interface of the models Seshat reads: what a recognition model and a segmentation model each provide, so
 # that recognize, fine_tune and segment work with any kind of model that implements it. Kraken's models, read from
 # either of the formats Kraken saves (Core ML and safetensors), are LineRecognizer and BaselineSegmenter, named before
 # 0.2.8 KrakenRecognizer and KrakenSegmenter.

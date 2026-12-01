@@ -58,7 +58,7 @@ Write to `path` a JSON description of the network that the VGSL specification `v
 order, each with what it computes, its number of weights and the shape of its output, the network being built with
 weights of zeros and run on an empty image; `model_type` is `"segmentation"` for a network whose output is maps of the
 page (`O2l`), `"recognition"` otherwise; and `architecture_only` is `true`, with no alphabet nor kinds of object, which
-come with the weights. An input of any height (0) is run 120 pixels high. A block of a kind HistoricalATR does not
+come with the weights. An input of any height (0) is run 120 pixels high. A block of a kind Seshat does not
 compute is an error that names it, so the description also checks that a model of this specification can be loaded.
 
 ```julia
@@ -97,7 +97,7 @@ function vgsl_network(blocks::Vector{VGSLBlock}, channels::Int, height::Int, wid
 	# whether the channels are last at this point, as after an LSTM along the height (see safetensors_layers)
 	channels_last = false
 	for block in blocks
-		vgsl_computed(block) || error("The block $(block.name) of the VGSL specification of $(source) is of a kind HistoricalATR does not compute.")
+		vgsl_computed(block) || error("The block $(block.name) of the VGSL specification of $(source) is of a kind Seshat does not compute.")
 		p = block.parameters
 		in = size(x, 3)
 		layer = if block.kind === :conv

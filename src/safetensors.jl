@@ -28,7 +28,7 @@ function read_safetensors(bytes::Vector{UInt8}, source::AbstractString)
 	tensors = Dict{String, Tensor}()
 	for (name, entry) in header
 		name == "__metadata__" && continue
-		entry["dtype"] == "F32" || error("The tensor $(name) of $(source) is of type $(entry["dtype"]); HistoricalATR reads F32.")
+		entry["dtype"] == "F32" || error("The tensor $(name) of $(source) is of type $(entry["dtype"]); Seshat reads F32.")
 		from, to = entry["data_offsets"]
 		values = Vector{Float32}(undef, (to - from) ÷ 4)
 		copyto!(values, reinterpret(Float32, view(bytes, start + from + 1:start + to)))
@@ -127,7 +127,7 @@ function vgsl_blocks(vgsl::AbstractString, source::AbstractString)
 			end
 			return VGSLBlock(kind, name, parameters)
 		end
-		error("The block $(block) of the VGSL specification of $(source) is of a kind HistoricalATR does not compute.")
+		error("The block $(block) of the VGSL specification of $(source) is of a kind Seshat does not compute.")
 	end
 end
 
@@ -154,7 +154,7 @@ lstm_bias_names(name::AbstractString, reverse::Bool) =
 """
 The layers of the network of the VGSL blocks `blocks`, with their weights from the tensors `tensors` of the model
 `prefix` (of the file `source`), laid out as `read_layers` lays out those of a Core ML file, and the input and recurrent
-biases of each direction of each LSTM, which HistoricalATR adds into one (by the name of the input bias's tensor).
+biases of each direction of each LSTM, which Seshat adds into one (by the name of the input bias's tensor).
 """
 function safetensors_layers(blocks::Vector{VGSLBlock}, tensors::AbstractDict{String, Tensor}, prefix::AbstractString,
 		source::AbstractString)
@@ -167,14 +167,14 @@ function safetensors_layers(blocks::Vector{VGSLBlock}, tensors::AbstractDict{Str
 		p = block.parameters
 		if block.kind === :conv || (block.kind === :output && p.dim == 2)
 			if block.kind === :conv
-				p.transposed && error("Layer $(block.name) of $(source) is a transposed convolution, which HistoricalATR does not compute.")
-				p.dilation == (1, 1) || error("Layer $(block.name) of $(source) is a dilated convolution, which HistoricalATR does not compute.")
+				p.transposed && error("Layer $(block.name) of $(source) is a transposed convolution, which Seshat does not compute.")
+				p.dilation == (1, 1) || error("Layer $(block.name) of $(source) is a dilated convolution, which Seshat does not compute.")
 				haskey(CONV_ACTIVATIONS, p.activation) ||
-					error("Layer $(block.name) of $(source) has an activation ($(p.activation)) HistoricalATR does not compute.")
+					error("Layer $(block.name) of $(source) has an activation ($(p.activation)) Seshat does not compute.")
 				activation, (kh, kw), (sh, sw) = CONV_ACTIVATIONS[p.activation], p.kernel, p.stride
 			else
 				# Kraken's heatmap output: a 1 × 1 convolution with a sigmoid
-				p.activation == "l" || error("Layer $(block.name) of $(source) is an output HistoricalATR does not compute.")
+				p.activation == "l" || error("Layer $(block.name) of $(source) is an output Seshat does not compute.")
 				activation, (kh, kw), (sh, sw) = :sigmoid, (1, 1), (1, 1)
 			end
 			out, in = tensor_shape(tensors, key(block, "co.weight"), source)[1:2]
@@ -183,7 +183,7 @@ function safetensors_layers(blocks::Vector{VGSLBlock}, tensors::AbstractDict{Str
 			push!(layers, Convolution(weight, bias, ((kw - 1) ÷ 2, (kh - 1) ÷ 2), (sw, sh), activation))
 		elseif block.kind === :output
 			p.activation == "c" && p.dim == 1 && !p.augmented ||
-				error("Layer $(block.name) of $(source) is an output HistoricalATR does not compute.")
+				error("Layer $(block.name) of $(source) is an output Seshat does not compute.")
 			in = tensor_shape(tensors, key(block, "lin.weight"), source)[2]
 			weight = rowmajor(tensor(tensors, key(block, "lin.weight"), (p.out, in), source), p.out)
 			push!(layers, Linear(weight, tensor(tensors, key(block, "lin.bias"), (p.out,), source)))
@@ -202,7 +202,7 @@ function safetensors_layers(blocks::Vector{VGSLBlock}, tensors::AbstractDict{Str
 			push!(layers, Dropout(p.p, p.dim))
 		else
 			p.type == "L" && p.direction == "b" && !p.summarize && !p.legacy ||
-				error("Layer $(block.name) of $(source) is an LSTM HistoricalATR does not compute (only bidirectional ones, Lbx and Lby).")
+				error("Layer $(block.name) of $(source) is an LSTM Seshat does not compute (only bidirectional ones, Lbx and Lby).")
 			h = p.hidden
 			directions = map((false, true)) do reverse
 				s = reverse ? "_reverse" : ""
@@ -284,10 +284,10 @@ function kraken_model(metadata::AbstractDict, path::AbstractString, task::Abstra
 	models = JSON.parse(metadata["kraken_meta"])
 	found = [(String(prefix), m) for (prefix, m) in models if task in something(get(m, "_tasks", nothing), Any[])]
 	isempty(found) && error("$(path) holds no $(task) model.")
-	length(found) == 1 || error("$(path) holds $(length(found)) $(task) models; HistoricalATR reads a file with one.")
+	length(found) == 1 || error("$(path) holds $(length(found)) $(task) models; Seshat reads a file with one.")
 	prefix, model = only(found)
 	kind = get(model, "_model", nothing)
-	kind == "TorchVGSLModel" || error("The $(task) model of $(path) is a $(kind), which HistoricalATR does not read.")
+	kind == "TorchVGSLModel" || error("The $(task) model of $(path) is a $(kind), which Seshat does not read.")
 	haskey(model, "vgsl") || error("The $(task) model of $(path) has no VGSL specification.")
 	prefix, model
 end

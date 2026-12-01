@@ -265,7 +265,7 @@ Keywords, Kraken's defaults first, but for the size of a batch:
   number of the computer's cores (`Sys.CPU_THREADS`), so that a batch keeps every core busy when Julia runs a thread on
   each; a number is that many lines. A batch is the same on every computer only as a number: with `:auto`, a computer
   with other cores trains in other steps. Kraken's default is 1; CATMuS Medieval was trained with batches of 64.
-- `backend = NoAutoDiff()`: the gradient by HistoricalATR's own backward pass, written by hand for every layer; or by an
+- `backend = NoAutoDiff()`: the gradient by Seshat's own backward pass, written by hand for every layer; or by an
   automatic differentiation, through DifferentiationInterface: `AutoEnzyme()` or `AutoMooncake()` (with Mooncake
   loaded).
 - `optimiser = Optimisers.AdamW(1e-3, (0.9, 0.999), 0.0)`: the rule of each step, any of Optimisers.jl's; by default

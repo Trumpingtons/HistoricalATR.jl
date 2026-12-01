@@ -2,7 +2,7 @@
 # The loss of Kraken 7.2's training of a recognition model and its gradient: the lines of a batch run through the network
 # as Kraken runs a batch (each line padded to the widest, and cut to its own length where an LSTM packs the sequences),
 # the CTC loss on the log-softmax of the output summed over the lines, both as PyTorch computes them on the CPU, and the
-# gradient of every weight of the network, by HistoricalATR's own backward pass (backward.jl) or by automatic
+# gradient of every weight of the network, by Seshat's own backward pass (backward.jl) or by automatic
 # differentiation through DifferentiationInterface, the LSTMs' by backpropagation through time written here, in a rule
 # for Enzyme (and for Mooncake in its extension). In evaluation mode dropout is left out; in training its masks are drawn from a seed for each line, so that
 # the gradient's pass through the network draws the same.
@@ -15,7 +15,7 @@ text of the codec of more than one character that starts there, else the charact
 not have is an error.
 """
 function encode(model::AbstractRecognizer, text::AbstractString)
-	labels = Dict(code => label - 1 for (label, code) in enumerate(HistoricalATR.labels(model)) if !isempty(code))
+	labels = Dict(code => label - 1 for (label, code) in enumerate(Seshat.labels(model)) if !isempty(code))
 	longer = sort([code for code in keys(labels) if length(code) > 1]; by = length, rev = true)
 	out = Int[]
 	i = firstindex(text)
@@ -393,12 +393,12 @@ function check_batch(model::AbstractRecognizer, lines, texts)
 end
 
 """
-Whether `backend` differentiates every layer of `layers`: group normalisation only by HistoricalATR's own backward pass,
+Whether `backend` differentiates every layer of `layers`: group normalisation only by Seshat's own backward pass,
 since its moments are PyTorch's sums, in an order of PyTorch's, which no automatic differentiation is given a rule for.
 """
 function check_backend(layers, backend::ADTypes.AbstractADType)
 	backend isa ADTypes.NoAutoDiff || !any(layer -> layer isa GroupNorm, layers) ||
-		throw(ArgumentError("A model with group normalisation is trained with HistoricalATR's own backward pass, backend = NoAutoDiff()."))
+		throw(ArgumentError("A model with group normalisation is trained with Seshat's own backward pass, backend = NoAutoDiff()."))
 end
 
 """
@@ -427,7 +427,7 @@ end
 The loss of [`ctc_loss`](@ref) and its gradient with respect to every weight of `model`: `gradients` has one entry for
 each of the layers of `model` (`network_layers`), of the same type, holding in place of each weight its gradient (a layer without weights is
 itself). The gradient of the network is computed, the lines on Julia's threads, by `backend`: `NoAutoDiff()`,
-HistoricalATR's own backward pass, written by hand for every layer; or an automatic differentiation, through
+Seshat's own backward pass, written by hand for every layer; or an automatic differentiation, through
 DifferentiationInterface: `AutoEnzyme()` (Enzyme) or `AutoMooncake()` (with Mooncake loaded).
 """
 function ctc_gradient(model::AbstractRecognizer, lines::AbstractVector{<:AbstractMatrix{<:Real}}, texts::AbstractVector{<:AbstractString};
@@ -457,7 +457,7 @@ end
 
 """
 The CTC loss of one line, `x` of `len` columns (padded) with the labels `target` and the dropout of `seed`, and its
-gradient with respect to `layers`, in the form of `layers`. With `NoAutoDiff()`, by HistoricalATR's own backward pass
+gradient with respect to `layers`, in the form of `layers`. With `NoAutoDiff()`, by Seshat's own backward pass
 ([`backpropagation`](@ref)), of the layers from the `first_trained`-th on, the others' left at zero; otherwise, of
 every layer, by `backend` through DifferentiationInterface, as the gradient of
 `weighted_logits`, whose preparation is made under `preparing`, one line at a time, since not every backend prepares

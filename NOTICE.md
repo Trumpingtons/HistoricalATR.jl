@@ -1,6 +1,6 @@
 # Third-party code
 
-HistoricalATR.jl is under the MIT licence ([LICENSE](LICENSE)), except for the files below.
+Seshat.jl is under the MIT licence ([LICENSE](LICENSE)), except for the files below.
 
 ## Files ported from Kraken 7.2
 
@@ -33,7 +33,7 @@ Database 17.0.0, Copyright © 1991–2026 Unicode, Inc., under the Unicode Licen
 
 ## Code following other libraries
 
-These files compute some operations as the code of other libraries computes them, so that HistoricalATR gives the
+These files compute some operations as the code of other libraries computes them, so that Seshat gives the
 same values as Kraken, which calls those libraries. The parts that follow that code remain under the libraries'
 licences, with their copyright.
 

@@ -1,11 +1,11 @@
 """
-	HistoricalATR
+	Seshat
 
 Automated text recognition of historical documents in Julia: Kraken's recognition and segmentation models, such as
 CATMuS Medieval and Kraken's default segmentation model, read from the files Kraken saves (Core ML or safetensors) and computed as Kraken computes
 them, behind an interface (`AbstractRecognizer`, `AbstractSegmenter`) that other kinds of model can implement.
 """
-module HistoricalATR
+module Seshat
 
 import ADTypes
 import ColorTypes
@@ -36,7 +36,7 @@ export AlignedLine, align_text, write_texts, PRINT_EQUIVALENTS
 export ctc_loss, ctc_gradient, fine_tune, save_model, write_model_summary, model_specification, write_vgsl_summary, check_model, show_checks
 export error_rates, write_comparison, write_tex
 export transcription_text, count_characters, character_kind, character_note, show_alphabet, write_alphabet
-# the gradient of fine_tune and ctc_gradient (`backend`), from ADTypes: HistoricalATR's own backward pass or an
+# the gradient of fine_tune and ctc_gradient (`backend`), from ADTypes: Seshat's own backward pass or an
 # automatic differentiation
 using ADTypes: NoAutoDiff, AutoEnzyme, AutoMooncake
 export NoAutoDiff, AutoEnzyme, AutoMooncake

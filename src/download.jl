@@ -1,4 +1,4 @@
-# The published models HistoricalATR reads by name, downloaded once into a scratch space and checked against their
+# The published models Seshat reads by name, downloaded once into a scratch space and checked against their
 # SHA-256 checksums.
 
 """A published model: where it is downloaded from, its file name and its SHA-256 checksum."""
@@ -28,12 +28,12 @@ const MODEL_ALIASES = Dict(:blla => :default_segmentation, :kraken_default => :d
 	model_path(name::Symbol) -> String
 
 The path of the published model `name` (`:catmus_medieval` or `:default_segmentation`, also loaded by its earlier names
-`:blla` and `:kraken_default`), downloaded the first time it is asked for into HistoricalATR's scratch space and checked against its SHA-256
+`:blla` and `:kraken_default`), downloaded the first time it is asked for into Seshat's scratch space and checked against its SHA-256
 checksum.
 """
 function model_path(name::Symbol)
 	name = get(MODEL_ALIASES, name, name)
-	haskey(MODELS, name) || throw(ArgumentError("HistoricalATR has no model named $(name); it has $(join(sort!(collect(keys(MODELS))), ", "))."))
+	haskey(MODELS, name) || throw(ArgumentError("Seshat has no model named $(name); it has $(join(sort!(collect(keys(MODELS))), ", "))."))
 	model = MODELS[name]
 	path = joinpath(Scratch.@get_scratch!("models"), model.file)
 	isfile(path) && return path
