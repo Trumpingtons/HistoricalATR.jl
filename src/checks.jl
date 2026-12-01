@@ -10,11 +10,15 @@ weight_shapes(layer::BidirectionalLSTM) = [collect(size(array)) for direction in
 	for array in (direction.input, direction.recurrent, direction.bias)]
 weight_shapes(layer) = Vector{Int}[]
 
+# A VGSL specification without the names of its layers ({C_0}...) and with single spaces, so that one written by hand
+# is the same as a model's own when it describes the same network
+vgsl_unnamed(vgsl::AbstractString) = join(split(replace(strip(vgsl), r"\{[^}]*\}" => "")), ' ')
+
 # The blocks of a VGSL specification after its input, as text
 vgsl_block_texts(vgsl::AbstractString) = split(strip(vgsl)[2:end - 1], ' '; keepempty = false)[2:end]
 
 """
-	check_model(model, vgsl = model.vgsl; text = nothing, source = nothing) -> NamedTuple
+	check_model(model, vgsl = model.vgsl; text = nothing, source = nothing, architecture = nothing) -> NamedTuple
 
 Check the recognition or segmentation model `model`, loaded with [`load_model`](@ref) or [`load_segmenter`](@ref),
 before it is used:
@@ -34,6 +38,12 @@ before it is used:
 - `metadata`: the entries of its metadata worth reading, as pairs of a key and a value.
 - `source`: the file its weights were loaded from, as given, which may be another than that of the architecture
   checked against, as a model fine-tuned from it with [`fine_tune`](@ref) is; or `nothing`.
+- `same_file`: whether the weights and the architecture come from one file, `source` the file `architecture` that
+  `vgsl` was read from and `vgsl` that file's own: the checks of the weights against the architecture, and of the
+  alphabet or the kinds of object against the output, then hold by construction, and [`show_checks`](@ref) says so in
+  their place.
+- `expected_layers` and `expected_input`: the layers of the network of `vgsl`, built without weights, as
+  [`write_vgsl_summary`](@ref) describes them, and its input, for a drawing of the two networks side by side.
 
 [`show_checks`](@ref) prints them; [`write_model_summary`](@ref) writes them with `checks`.
 
@@ -44,7 +54,7 @@ show_checks(checks)
 ```
 """
 function check_model(model::Union{LineRecognizer, BaselineSegmenter}, vgsl::AbstractString = model.vgsl; text::Union{AbstractString, Nothing} = nothing,
-		source::Union{AbstractString, Nothing} = nothing)
+		source::Union{AbstractString, Nothing} = nothing, architecture::Union{AbstractString, Nothing} = nothing)
 	described = "the VGSL specification checked"
 	spec = String(strip(vgsl))
 	given_height, _, channels = input_shape(spec, described)
@@ -65,6 +75,10 @@ function check_model(model::Union{LineRecognizer, BaselineSegmenter}, vgsl::Abst
 			matches = matches))
 	end
 	outputs = segmentation ? size(model.layers[end].weight, 4) : size(model.layers[end].weight, 1)
+	same_file = source !== nothing && architecture !== nothing && isfile(source) && isfile(architecture) &&
+		Base.samefile(source, architecture) && vgsl_unnamed(spec) == vgsl_unnamed(model.vgsl)
+	run_height = given_height > 0 ? given_height : 120
+	expected_layers = layers_summary(expected, run_height, channels, segmentation ? 64 : 512)
 	normalization = segmentation ? nothing : default_normalization(model)
 	coverage = nothing
 	if !segmentation && text !== nothing
@@ -77,7 +91,8 @@ function check_model(model::Union{LineRecognizer, BaselineSegmenter}, vgsl::Abst
 	end
 	common = (architecture = layers, architecture_matches = all(layer -> layer.matches, layers), outputs = outputs,
 		normalization = normalization, coverage = coverage, metadata = metadata_entries(model),
-		source = source === nothing ? nothing : String(source))
+		source = source === nothing ? nothing : String(source), same_file = same_file, expected_layers = expected_layers,
+		expected_input = (height = given_height, channels = channels))
 	if segmentation
 		channels_mapped = sort!([channel for group in values(model.class_mapping) for channel in values(group)])
 		return (; common..., task = "segmentation", classes = length(channels_mapped), classes_match = channels_mapped == collect(0:outputs - 1))
@@ -115,13 +130,20 @@ end
 """
 	show_checks([io,] checks)
 
-Print the checks of [`check_model`](@ref): the file the weights were loaded from, whether the weights match the architecture, the layers that do not, the
-alphabet or the kinds of object against the output layer, the normalization form, the characters of the text the
-alphabet covers and those it lacks, and the entries of the metadata.
+Print the checks of [`check_model`](@ref): the file the weights were loaded from; whether the weights match the
+architecture, the layers that do not, and the alphabet or the kinds of object against the output layer, or, when the
+weights and the architecture come from the same file, that there is nothing to check; the characters of the text the
+alphabet covers and those it lacks; and the entries of the metadata.
 """
 function show_checks(io::IO, checks)
 	mark(ok) = ok ? "✓" : "✗"
 	checks.source === nothing || println(io, "  Parameter weights from ", checks.source)
+	if checks.same_file
+		println(io, "  The architecture and the weights come from the same file: nothing to check.")
+		show_coverage(io, checks)
+		show_metadata(io, checks)
+		return nothing
+	end
 	println(io, mark(checks.architecture_matches), " Architecture: ", checks.architecture_matches ? "the weights match the VGSL specification, layer by layer" :
 		(n = count(layer -> !layer.matches, checks.architecture); "the weights do not match the VGSL specification in $(n) layer$(n == 1 ? "" : "s")"))
 	for layer in checks.architecture
@@ -137,6 +159,13 @@ function show_checks(io::IO, checks)
 		println(io, mark(checks.classes_match), " Kinds of object: ", checks.classes, " channels ", checks.classes_match ? "match" : "do not match",
 			" the ", checks.outputs, " maps of the output")
 	end
+	show_coverage(io, checks)
+	show_metadata(io, checks)
+	nothing
+end
+
+# The characters of the text the alphabet covers, and those it lacks
+function show_coverage(io::IO, checks)
 	coverage = checks.coverage
 	if coverage !== nothing
 		covered = coverage.characters - length(coverage.lacking)
@@ -146,6 +175,11 @@ function show_checks(io::IO, checks)
 			println(io, "    ", character, "  ", code_point(character), "  ", count)
 		end
 	end
+	nothing
+end
+
+# The entries of the metadata worth reading, in words
+function show_metadata(io::IO, checks)
 	for (key, value) in checks.metadata
 		println(io, "  ", get(METADATA_NAMES, key, key), ": ", check_metadata_text(key, value))
 	end
@@ -171,7 +205,9 @@ function checks_summary(checks)
 	layers = [Dict{String, Any}("index" => layer.index, "layer" => layer.layer, "expected" => layer.expected, "found" => layer.found,
 		"expected_weights" => layer.expected_weights, "found_weights" => layer.found_weights, "matches" => layer.matches) for layer in checks.architecture]
 	summary = Dict{String, Any}("task" => checks.task, "architecture_matches" => checks.architecture_matches,
-		"mismatches" => filter(layer -> !layer["matches"], layers), "layers" => length(layers) - 1, "outputs" => checks.outputs,
+		"mismatches" => filter(layer -> !layer["matches"], layers), "compared" => layers, "layers" => length(layers) - 1, "outputs" => checks.outputs,
+		"same_file" => checks.same_file, "expected_layers" => checks.expected_layers,
+		"expected_input" => Dict("height" => checks.expected_input.height, "channels" => checks.expected_input.channels),
 		"normalization" => checks.normalization === nothing ? nothing : string(checks.normalization), "source" => checks.source,
 		"metadata" => [Dict{String, Any}("key" => key, "value" => value) for (key, value) in checks.metadata])
 	if checks.task == "recognition"

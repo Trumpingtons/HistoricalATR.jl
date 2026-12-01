@@ -303,7 +303,10 @@ many as the layer's units, and, given a text, the characters of the text counted
 with those the alphabet lacks; a segmentation model's kinds of object against the maps of its output. It also gives
 the entries of the model's metadata worth reading, such as its best accuracy on the validation lines in training,
 and, with \texttt{source}, the file the weights were loaded from, which may be another than that of the
-specification, as a model fine-tuned from it is. \fn{show\_checks} prints them, and \fn{write\_model\_summary} writes them with \texttt{checks} for Pollis.
+specification, as a model fine-tuned from it is. Given also \texttt{architecture}, the file the specification was read
+from, \texttt{same\_file} says whether the two are one file and the specification its own, as when a model's own weights
+are loaded for its own architecture: the checks then hold by construction, and \fn{show\_checks} says there is
+nothing to check. \fn{show\_checks} prints them, and \fn{write\_model\_summary} writes them with \texttt{checks} for Pollis.
 {\small\begin{verbatim}
 model = load_model(:catmus_medieval)
 checks = check_model(model, "[1,120,0,1 ... O1c300]"; text = read("transcription.txt", String))
