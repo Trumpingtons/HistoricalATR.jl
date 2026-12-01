@@ -391,8 +391,8 @@ Before a model reads a document, its characters can be checked against the model
 it is never read. \fn{transcription\_text} gives the text of a transcription, the lines of an ALTO or PAGE file, a
 \texttt{.txt} file, or a folder of them in the order of their names; its characters, counted in NFD, as CATMuS Medieval
 writes them, a letter and its marks apart, are listed by \fn{show\_alphabet}, each with its code point, its count and its
-kind in words (\fn{character\_kind}), a combining mark on a dotted circle and a character of private use, as those of
-MUFI are, said in words, and written by \fn{write\_alphabet} to the JSON file Pollis's Transcription panel shows as a
+kind in words (\fn{character\_kind}), a combining mark on a dotted circle and a character of private use, as those of the
+Medieval Unicode Font Initiative (MUFI; \nmcite{haugen2015}{Haugen, 2015}) are, said in words, and written by \fn{write\_alphabet} to the JSON file Pollis's Transcription panel shows as a
 table.
 {\small\begin{verbatim}
 text = Base.Unicode.normalize(transcription_text("ground_truth"), :NFD)
@@ -856,6 +856,7 @@ with the same text as HistoricalATR, on every line.
 \nmref{clerice2024}{Clérice, T., Pinche, A., Vlachou-Efstathiou, M., Chagué, A., Camps, J.-B., Gille Levenson, M., Brisville-Fertin, O., Boschetti, F., Fischer, F., Gervers, M., Boutreux, A., Manton, A., Gabay, S., O'Connor, P., Haverals, W., Kestemont, M., Vandyck, C. and Kiessling, B. (2024). CATMuS Medieval: a multilingual large-scale cross-century dataset in Latin script for handwritten text recognition and beyond. \emph{Document Analysis and Recognition -- ICDAR 2024}, Lecture Notes in Computer Science, 174--194. \href{https://doi.org/10.1007/978-3-031-70543-4_11}{\color{pblue}doi:10.1007/978-3-031-70543-4\_11}}
 \nmref{gabay2024}{Gabay, S. and Clérice, T. (2024). CATMuS-Print [Large]. Kraken recognition model, CC BY 4.0. Zenodo. \nmdoi{10.5281/zenodo.10592716}}
 \nmref{graves2006}{Graves, A., Fernández, S., Gomez, F. and Schmidhuber, J. (2006). Connectionist temporal classification: labelling unsegmented sequence data with recurrent neural networks. \emph{Proceedings of the 23rd International Conference on Machine Learning}, 369--376. \nmdoi{10.1145/1143844.1143891}}
+\nmref{haugen2015}{Haugen, O. E. (2015). MUFI character recommendation v. 4.0. Bergen: Medieval Unicode Font Initiative. \href{https://hdl.handle.net/1956/10699}{\color{pblue}hdl:1956/10699}}
 \nmref{hochreiter1997}{Hochreiter, S. and Schmidhuber, J. (1997). Long short-term memory. \emph{Neural Computation}, 9(8), 1735--1780. \nmdoi{10.1162/neco.1997.9.8.1735}}
 \nmref{kiessling2019}{Kiessling, B. (2019). Kraken -- a universal text recognizer for the humanities. \emph{Digital Humanities 2019 (DH2019)}, Utrecht. \nmdoi{10.34894/z9g2ex}}
 \nmref{kiessling2020}{Kiessling, B. (2020). A modular region and text line layout analysis system. \emph{2020 17th International Conference on Frontiers in Handwriting Recognition (ICFHR)}, 313--318. \nmdoi{10.1109/ICFHR2020.2020.00064}}
