@@ -1,0 +1,184 @@
+# The checks of a model before it is used: its weights against a VGSL specification, layer by layer; a recognition
+# model's alphabet against its output layer, and against the characters of a text; a segmentation model's kinds of
+# object against the maps of its output; and the entries of its metadata worth reading.
+
+# The shapes of the weights of a layer, in their order; none for a layer without weights
+weight_shapes(layer::Convolution) = [collect(size(layer.weight)), collect(size(layer.bias))]
+weight_shapes(layer::GroupNorm) = [collect(size(layer.weight)), collect(size(layer.bias))]
+weight_shapes(layer::Linear) = [collect(size(layer.weight)), collect(size(layer.bias))]
+weight_shapes(layer::BidirectionalLSTM) = [collect(size(array)) for direction in (layer.forward, layer.backward)
+	for array in (direction.input, direction.recurrent, direction.bias)]
+weight_shapes(layer) = Vector{Int}[]
+
+# The blocks of a VGSL specification after its input, as text
+vgsl_block_texts(vgsl::AbstractString) = split(strip(vgsl)[2:end - 1], ' '; keepempty = false)[2:end]
+
+"""
+	check_model(model, vgsl = model.vgsl; text = nothing) -> NamedTuple
+
+Check the recognition or segmentation model `model`, loaded with [`load_model`](@ref) or [`load_segmenter`](@ref),
+before it is used:
+
+- `architecture`: its weights against the network of the VGSL specification `vgsl`, by default its own, layer by layer:
+  each layer's block of the specification (`expected`) and of the model (`found`), what it computes, the shapes of its
+  weights in each, and whether they `match`, of the same kind, computing the same and with weights of the same shapes;
+  the input's height and channels first. `architecture_matches` is whether every layer matches.
+- for a recognition model, `labels`, the number of labels of its alphabet without the blank, `outputs`, the units of its
+  output layer, and `alphabet_matches`, whether the labels and the blank are as many as the units; for a segmentation
+  model, `classes`, the channels its kinds of object are mapped to, `outputs`, the maps of its output, and
+  `classes_match`, whether those channels are 0 to `outputs - 1`, each once.
+- `normalization`: the Unicode normalization form of its alphabet (`:NFD`, `:NFC`...), or `nothing`.
+- `coverage`, with `text` given, for a recognition model: the characters of `text` counted in that form (NFD when the
+  model names none) with [`count_characters`](@ref), and those the alphabet lacks, with their counts and their share
+  of the text; otherwise `nothing`.
+- `metadata`: the entries of its metadata worth reading, as pairs of a key and a value.
+
+[`show_checks`](@ref) prints them; [`write_model_summary`](@ref) writes them with `checks`.
+
+```julia
+model = load_model(:catmus_medieval)
+checks = check_model(model; text = transcription_text("ground_truth"))
+show_checks(checks)
+```
+"""
+function check_model(model::Union{LineRecognizer, BaselineSegmenter}, vgsl::AbstractString = model.vgsl; text::Union{AbstractString, Nothing} = nothing)
+	source = "the VGSL specification checked"
+	spec = String(strip(vgsl))
+	given_height, _, channels = input_shape(spec, source)
+	segmentation = model isa BaselineSegmenter
+	expected = vgsl_network(vgsl_blocks(spec, source), channels, given_height > 0 ? given_height : 120, segmentation ? 64 : 512, source)
+	expected_blocks, found_blocks = vgsl_block_texts(spec), vgsl_block_texts(model.vgsl)
+	input_matches = given_height == model.height && channels == model.channels
+	layers = Any[(index = 0, expected = "$(given_height) pixels high, $(channels) channels", found = "$(model.height) pixels high, $(model.channels) channels",
+		layer = "Input", expected_weights = Vector{Int}[], found_weights = Vector{Int}[], matches = input_matches)]
+	for index in 1:max(length(expected), length(model.layers))
+		e = get(expected, index, nothing)
+		f = get(model.layers, index, nothing)
+		matches = e !== nothing && f !== nothing && typeof(e) == typeof(f) && weight_shapes(e) == weight_shapes(f) && layer_summary(e) == layer_summary(f)
+		block = index <= length(found_blocks) ? found_blocks[index] : expected_blocks[index]
+		push!(layers, (index = index, expected = index <= length(expected_blocks) ? String(expected_blocks[index]) : "",
+			found = index <= length(found_blocks) ? String(found_blocks[index]) : "", layer = vgsl_layer(block).layer,
+			expected_weights = e === nothing ? Vector{Int}[] : weight_shapes(e), found_weights = f === nothing ? Vector{Int}[] : weight_shapes(f),
+			matches = matches))
+	end
+	outputs = segmentation ? size(model.layers[end].weight, 4) : size(model.layers[end].weight, 1)
+	normalization = segmentation ? nothing : default_normalization(model)
+	coverage = nothing
+	if !segmentation && text !== nothing
+		form = something(normalization, :NFD)
+		wanted = count_characters(text, form)
+		labels = Set(model.codec)
+		lacking = filter(((character, _),) -> !(string(character) in labels), wanted)
+		coverage = (form = form, characters = length(wanted), lacking = lacking,
+			share = isempty(wanted) ? 0.0 : sum(last, lacking; init = 0) / sum(last, wanted))
+	end
+	common = (architecture = layers, architecture_matches = all(layer -> layer.matches, layers), outputs = outputs,
+		normalization = normalization, coverage = coverage, metadata = metadata_entries(model))
+	if segmentation
+		channels_mapped = sort!([channel for group in values(model.class_mapping) for channel in values(group)])
+		return (; common..., task = "segmentation", classes = length(channels_mapped), classes_match = channels_mapped == collect(0:outputs - 1))
+	end
+	labels = count(!isempty, model.codec)
+	(; common..., task = "recognition", labels = labels, alphabet_matches = labels + 1 == outputs)
+end
+
+# The entries of a model's metadata worth reading, those it has, as pairs of a key and a value: for a recognition model
+# its normalization form, whether runs of whitespace are made one space, the kind of line it reads, its colour mode and
+# its best accuracy on the validation lines with the number of checkpoints it was measured at; for a segmentation model
+# whether it finds baselines or toplines and its colour mode
+function metadata_entries(model::Union{LineRecognizer, BaselineSegmenter})
+	metadata = model.metadata
+	entries = Pair{String, Any}[]
+	parameters = json_value(get(metadata, "hyper_params", Dict{String, Any}()))
+	if model isa LineRecognizer
+		push!(entries, "normalization" => string(something(default_normalization(model), "none")))
+		parameters isa AbstractDict && haskey(parameters, "normalize_whitespace") && push!(entries, "normalize_whitespace" => parameters["normalize_whitespace"])
+		seg_type = get(metadata, "seg_type", nothing)
+		seg_type isa AbstractString && push!(entries, "seg_type" => seg_type)
+	else
+		push!(entries, "topline" => model.topline)
+	end
+	mode = get(metadata, "one_channel_mode", nothing)
+	mode isa AbstractString && push!(entries, "one_channel_mode" => mode)
+	accuracy = json_value(get(metadata, "accuracy", Any[]))
+	if accuracy isa AbstractVector && !isempty(accuracy)
+		push!(entries, "best_accuracy" => maximum(last, accuracy))
+		push!(entries, "checkpoints" => length(accuracy))
+	end
+	entries
+end
+
+"""
+	show_checks([io,] checks)
+
+Print the checks of [`check_model`](@ref): whether the weights match the architecture, the layers that do not, the
+alphabet or the kinds of object against the output layer, the normalization form, the characters of the text the
+alphabet covers and those it lacks, and the entries of the metadata.
+"""
+function show_checks(io::IO, checks)
+	mark(ok) = ok ? "✓" : "✗"
+	println(io, mark(checks.architecture_matches), " Architecture: ", checks.architecture_matches ? "the weights match the VGSL specification, layer by layer" :
+		(n = count(layer -> !layer.matches, checks.architecture); "the weights do not match the VGSL specification in $(n) layer$(n == 1 ? "" : "s")"))
+	for layer in checks.architecture
+		layer.matches && continue
+		println(io, "    ", layer.index == 0 ? "Input" : "Layer $(layer.index)", ": specification ", isempty(layer.expected) ? "none" : layer.expected,
+			", model ", isempty(layer.found) ? "none" : layer.found, layer.expected_weights == layer.found_weights ? "" :
+			"; weights $(join(join.(layer.expected_weights, "×"), ", ")) against $(join(join.(layer.found_weights, "×"), ", "))")
+	end
+	if checks.task == "recognition"
+		println(io, mark(checks.alphabet_matches), " Alphabet: ", checks.labels, " labels and the blank ", checks.alphabet_matches ? "match" : "do not match",
+			" the ", checks.outputs, " units of the output layer")
+	else
+		println(io, mark(checks.classes_match), " Kinds of object: ", checks.classes, " channels ", checks.classes_match ? "match" : "do not match",
+			" the ", checks.outputs, " maps of the output")
+	end
+	coverage = checks.coverage
+	if coverage !== nothing
+		covered = coverage.characters - length(coverage.lacking)
+		println(io, isempty(coverage.lacking) ? "✓" : "⚠", " Coverage: the alphabet has ", covered, " of the ", coverage.characters,
+			" characters of the text, in ", coverage.form, isempty(coverage.lacking) ? "" : string(", lacking ", round(100coverage.share; digits = 1), "% of the text:"))
+		for (character, count) in coverage.lacking
+			println(io, "    ", character, "  ", code_point(character), "  ", count)
+		end
+	end
+	for (key, value) in checks.metadata
+		println(io, "  ", get(METADATA_NAMES, key, key), ": ", check_metadata_text(key, value))
+	end
+	nothing
+end
+
+# The entries of the metadata in words, and their values
+const METADATA_NAMES = Dict("normalization" => "Normalization form", "normalize_whitespace" => "Runs of whitespace made one space",
+	"seg_type" => "Lines read", "one_channel_mode" => "Colour mode", "best_accuracy" => "Best accuracy on the validation lines",
+	"checkpoints" => "Checkpoints of the training", "topline" => "Lines found")
+function check_metadata_text(key::AbstractString, value)
+	key == "normalization" && return value == "none" ? "none named (NFD assumed)" : string(value)
+	key == "best_accuracy" && return string(round(100value; digits = 2), "%")
+	key == "topline" && return value ? "toplines" : "baselines"
+	key == "one_channel_mode" && return get(Dict("L" => "greyscale (L)", "1" => "black and white (1)", "RGB" => "colour (RGB)"), value, string(value))
+	value isa Bool && return value ? "yes" : "no"
+	string(value)
+end
+show_checks(checks) = show_checks(stdout, checks)
+
+# The checks as write_model_summary writes them, for a reader that does not run Julia
+function checks_summary(checks)
+	layers = [Dict{String, Any}("index" => layer.index, "layer" => layer.layer, "expected" => layer.expected, "found" => layer.found,
+		"expected_weights" => layer.expected_weights, "found_weights" => layer.found_weights, "matches" => layer.matches) for layer in checks.architecture]
+	summary = Dict{String, Any}("task" => checks.task, "architecture_matches" => checks.architecture_matches,
+		"mismatches" => filter(layer -> !layer["matches"], layers), "layers" => length(layers) - 1, "outputs" => checks.outputs,
+		"normalization" => checks.normalization === nothing ? nothing : string(checks.normalization),
+		"metadata" => [Dict{String, Any}("key" => key, "value" => value) for (key, value) in checks.metadata])
+	if checks.task == "recognition"
+		summary["labels"] = checks.labels
+		summary["alphabet_matches"] = checks.alphabet_matches
+	else
+		summary["classes"] = checks.classes
+		summary["classes_match"] = checks.classes_match
+	end
+	coverage = checks.coverage
+	summary["coverage"] = coverage === nothing ? nothing : Dict{String, Any}("form" => string(coverage.form), "characters" => coverage.characters,
+		"share" => coverage.share, "lacking" => [Dict{String, Any}("text" => string(character), "codepoints" => [code_point(character)], "count" => count)
+			for (character, count) in coverage.lacking])
+	summary
+end

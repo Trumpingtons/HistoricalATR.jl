@@ -3,10 +3,11 @@
 # its text, its code points and its Unicode category, for a segmentation model every kind of object it finds.
 
 """
-	write_model_summary(path, model; name = "") -> path
+	write_model_summary(path, model; name = "", checks = nothing) -> path
 
 Write to `path` a JSON description of the recognition model `model`: its VGSL specification, the height and channels of
-the line image it reads, its layers in their order, and its alphabet, every label of its output. A layer gives its kind
+the line image it reads, its layers in their order, and its alphabet, every label of its output; with `checks`, those
+of [`check_model`](@ref), the layers that do not match listed and the characters the alphabet lacks. A layer gives its kind
 (`convolution`, `groupnorm`, `maxpool`, `dropout`, `reshape`, `lstm` or `linear`), what it computes (the kernel and
 filters of a convolution, the window of a pooling, the units of an LSTM...), its number of weights and the height and
 channels of its output, and by how much it divides the width of the line. A label gives its number (0 is the blank),
@@ -19,15 +20,18 @@ model = load_model(:catmus_medieval)
 write_model_summary("catmus_medieval.model.json", model; name = "CATMuS Medieval 1.6.2")
 ```
 """
-function write_model_summary(path::AbstractString, model::LineRecognizer; name::AbstractString = "")
-	write(path, JSON.json(model_summary(model, name)))
+function write_model_summary(path::AbstractString, model::LineRecognizer; name::AbstractString = "", checks = nothing)
+	summary = model_summary(model, name)
+	checks === nothing || (summary["checks"] = checks_summary(checks))
+	write(path, JSON.json(summary))
 	path
 end
 
 """
-	write_model_summary(path, segmenter; name = "") -> path
+	write_model_summary(path, segmenter; name = "", checks = nothing) -> path
 
-Write to `path` a JSON description of the segmentation model `segmenter`, as for a recognition model, with `classes` in
+Write to `path` a JSON description of the segmentation model `segmenter`, as for a recognition model, with its
+`checks` when given, with `classes` in
 place of the alphabet: every kind of object the model finds, with the channel of the network's output that maps it and
 its group, `aux` (the starts and ends of the lines), `baselines` (a kind of line) or `regions` (a kind of region); and
 whether its lines are toplines and the regions that bound the outlines of the lines. Its layers are run on a page of
@@ -39,8 +43,10 @@ segmenter = load_segmenter(:default_segmentation)
 write_model_summary("default_segmentation.model.json", segmenter; name = "Default Segmentation Model")
 ```
 """
-function write_model_summary(path::AbstractString, model::BaselineSegmenter; name::AbstractString = "")
-	write(path, JSON.json(model_summary(model, name)))
+function write_model_summary(path::AbstractString, model::BaselineSegmenter; name::AbstractString = "", checks = nothing)
+	summary = model_summary(model, name)
+	checks === nothing || (summary["checks"] = checks_summary(checks))
+	write(path, JSON.json(summary))
 	path
 end
 

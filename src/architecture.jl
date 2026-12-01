@@ -62,8 +62,10 @@ of the published model `name` (`:catmus_medieval`, `:default_segmentation`), rea
 its weights into it: its `task`, `"recognition"` or `"segmentation"`; its VGSL specification, `vgsl`; the `height` its
 input is scaled to (0 for none) and its `channels`; its `layers`, each with its block of the specification (`vgsl`),
 what it computes (`layer`), and whether HistoricalATR computes it (`computed`); and for a recognition model its
-`alphabet`, the text of each output label after the blank, in the order of the labels, or for a segmentation model its
-`classes`, the kinds of object it finds by group.
+`alphabet`, the text of each output label after the blank, in the order of the labels, and its `normalization`, the
+Unicode normalization form its training texts were put in and its alphabet is written in (`:NFD`, `:NFC`, `:NFKD`,
+`:NFKC`, or `nothing` when the file names none), as [`default_normalization`](@ref) gives it for a model loaded; or for
+a segmentation model its `classes`, the kinds of object it finds by group, and `normalization` `nothing`.
 """
 function model_specification(path::AbstractString)
 	bytes = read(path)
@@ -76,13 +78,17 @@ function model_specification(path::AbstractString)
 		vgsl = String(kraken["vgsl"])
 		codec = task == "recognition" && haskey(kraken, "codec") ? json_value(kraken["codec"]) : nothing
 		mapping = task == "segmentation" ? json_value(get(kraken, "class_mapping", Dict())) : nothing
+		parameters = json_value(get(kraken, "hyper_params", Dict()))
 	else
 		user, meta, _, _ = read_kraken_file(path)
 		task = get(meta, "model_type", "recognition") in ("segmentation", ["segmentation"]) ? "segmentation" : "recognition"
 		vgsl = String(user["vgsl"])
 		codec = task == "recognition" && haskey(user, "codec") ? JSON.parse(user["codec"]) : nothing
 		mapping = task == "segmentation" ? json_value(get(meta, "class_mapping", Dict())) : nothing
+		parameters = get(meta, "hyper_params", Dict())
 	end
+	form = task == "recognition" && parameters isa AbstractDict ? get(parameters, "normalization", nothing) : nothing
+	normalization = form isa AbstractString && !isempty(form) ? Symbol(form) : nothing
 	height, _, channels = input_shape(vgsl, path)
 	spec = strip(vgsl)
 	blocks = split(spec[2:end - 1], ' '; keepempty = false)[2:end]
@@ -96,7 +102,7 @@ function model_specification(path::AbstractString)
 	end
 	classes = mapping === nothing ? Dict{String, Vector{String}}() :
 		Dict{String, Vector{String}}(String(group) => sort!([String(k) for k in keys(names)]) for (group, names) in mapping)
-	return (task = task, vgsl = vgsl, height = height, channels = channels, layers = vgsl_layer.(blocks), alphabet = alphabet, classes = classes)
+	return (task = task, vgsl = vgsl, height = height, channels = channels, layers = vgsl_layer.(blocks), alphabet = alphabet, normalization = normalization, classes = classes)
 end
 
 model_specification(name::Symbol) = model_specification(model_path(name))

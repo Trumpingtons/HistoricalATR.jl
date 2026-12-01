@@ -285,13 +285,28 @@ Structure & Layers in series (\texttt{[...]}) & Parallel blocks (\texttt{(...)})
 \noindent Most Kraken models are trained with Kraken's default specifications and are read; models of a VGSL of
 their own, or of another program than Kraken, are not. \fn{model\_specification} tells which before a model is
 loaded: it reads the file's VGSL specification and alphabet, or kinds of object, without building the network, and
-gives each layer, a block of the specification, with what it computes in words and whether HistoricalATR computes it.
+gives each layer, a block of the specification, with what it computes in words and whether HistoricalATR computes it,
+and, for a recognition model, the Unicode normalization form its alphabet is written in.
 {\small\begin{verbatim}
 spec = model_specification(:catmus_medieval)
 spec.vgsl                                  # the specification, a block to a layer
 all(layer -> layer.computed, spec.layers)  # true: HistoricalATR computes every layer
-text = Base.Unicode.normalize(read("transcription.txt", String), :NFD)
-setdiff(Set(text), Set(join(spec.alphabet)))   # characters the model never reads
+spec.normalization                         # :NFD
+wanted = count_characters(read("transcription.txt", String), spec.normalization)
+filter(((c, n),) -> !(string(c) in spec.alphabet), wanted)  # characters the model never reads
+\end{verbatim}
+}
+\noindent Once a model is loaded, \fn{check\_model} checks what was learnt against what was chosen: its weights
+against a VGSL specification, its own or another, layer by layer, each layer of the same kind, computing the same,
+with weights of the same shapes; a recognition model's alphabet against its output layer, its labels and the blank as
+many as the layer's units, and, given a text, the characters of the text counted in the model's normalization form,
+with those the alphabet lacks; a segmentation model's kinds of object against the maps of its output. It also gives
+the entries of the model's metadata worth reading, such as its best accuracy on the validation lines in training.
+\fn{show\_checks} prints them, and \fn{write\_model\_summary} writes them with \texttt{checks} for Pollis.
+{\small\begin{verbatim}
+model = load_model(:catmus_medieval)
+checks = check_model(model, "[1,120,0,1 ... O1c300]"; text = read("transcription.txt", String))
+show_checks(checks)   # the output layer differs: 300x400 weights against 252x400
 \end{verbatim}
 }
 \noindent \fn{write\_vgsl\_summary} goes further from a specification alone, without a file: it builds the
@@ -389,20 +404,21 @@ Medieval's alphabet that Junicode~2 lacks; with \texttt{right\_to\_left}, each l
 \nmsection{The characters of a transcription}
 Before a model reads a document, its characters can be checked against the model's alphabet: a character missing from
 it is never read. \fn{transcription\_text} gives the text of a transcription, the lines of an ALTO or PAGE file, a
-\texttt{.txt} file, or a folder of them in the order of their names; its characters, counted in NFD, as CATMuS Medieval
-writes them, a letter and its marks apart, are listed by \fn{show\_alphabet}, each with its code point, its count and its
-kind in words (\fn{character\_kind}), a combining mark on a dotted circle and a character of private use, as those of the
-Medieval Unicode Font Initiative (MUFI; \nmcite{haugen2015}{Haugen, 2015}) are, said in words, and written by \fn{write\_alphabet} to the JSON file Pollis's Transcription panel shows as a
-table.
+\texttt{.txt} file, or a folder of them in the order of their names. \fn{count\_characters} counts its characters,
+spaces left out, in a Unicode normalization form: NFD, a letter and its marks apart, as CATMuS Medieval writes them,
+so that é is e and the combining acute accent, or NFC, as written together, é one character, so that e, é and ē are
+three. The two forms are the same text, and either can be turned into the other; they differ in what counts as one
+character, and so in the alphabet. \fn{show\_alphabet} lists the characters, each with its code point, its count and
+its kind in a word (\fn{character\_kind}), a combining mark on a dotted circle; a character that needs more, as one of
+private use, as those of the Medieval Unicode Font Initiative (MUFI; \nmcite{haugen2015}{Haugen, 2015}) are, has a note
+(\fn{character\_note}), numbered N1, N2... in the order of the code points. \fn{write\_alphabet} writes the characters of
+one or more forms to the JSON file Pollis's Transcription panel shows as tables side by side.
 {\small\begin{verbatim}
-text = Base.Unicode.normalize(transcription_text("ground_truth"), :NFD)
-counts = Dict{Char, Int}()
-for c in text
-    isspace(c) || (counts[c] = get(counts, c, 0) + 1)
-end
-wanted = sort!(collect(counts); by = last, rev = true)
-show_alphabet(wanted)
-write_alphabet("alphabet.json", wanted)
+text = transcription_text("ground_truth")
+decomposed = count_characters(text, :NFD)
+composed = count_characters(text, :NFC)
+show_alphabet(decomposed; form = :NFD)
+write_alphabet("alphabet.json", :NFD => decomposed, :NFC => composed)
 \end{verbatim}
 }
 
