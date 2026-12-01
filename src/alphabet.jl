@@ -16,7 +16,7 @@ end
 # What each kind of character is, from the first letter of its Unicode category
 const CHARACTER_KINDS = Dict('L' => "letter", 'M' => "mark over a letter", 'N' => "digit", 'P' => "punctuation", 'S' => "sign")
 # The characters of the Private Use Area, as those of the Medieval Unicode Font Initiative (MUFI) are, said in words
-const PRIVATE_USE_CHARACTERS = Dict('' => "abbreviation sign, written like ; or 3, as in b3 for -bus, q3 for -que and s3 for sed (MUFI)")
+const PRIVATE_USE_CHARACTERS = Dict('' => "abbreviation sign, written like “;” or “3”: b3 for -bus, q3 for -que, s3 for sed (Medieval Unicode Font Initiative, MUFI)")
 
 """
 	character_kind(character) -> String
@@ -27,7 +27,7 @@ words where known.
 """
 function character_kind(character::Char)
 	category = Base.Unicode.category_abbrev(character)
-	category == "Co" ? get(PRIVATE_USE_CHARACTERS, character, "a character of private use (MUFI)") : get(CHARACTER_KINDS, category[1], "other")
+	category == "Co" ? get(PRIVATE_USE_CHARACTERS, character, "a character of private use (Medieval Unicode Font Initiative, MUFI)") : get(CHARACTER_KINDS, category[1], "other")
 end
 
 code_point(character::Char) = "U+" * uppercase(string(UInt32(character); base = 16, pad = 4))
