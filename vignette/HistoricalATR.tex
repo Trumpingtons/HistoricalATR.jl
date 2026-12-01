@@ -327,6 +327,24 @@ orders, except that the algorithm leaves out the characters of class BN, such as
 as Kraken's does. The port was not checked against Kraken's on right-to-left lines. \fn{segment} takes Kraken's \texttt{text\_direction = "horizontal-rl"}, which orders the lines and regions of
 a page written from right to left from its right.
 
+What is written from left to right on a line of Hebrew, a number, a date or a word in Latin script, keeps its order,
+by the rules of the algorithm the port applies one by one. Digits are European numbers: on a line read from right to
+left they take a higher level than the letters around them, a level read from left to right, so 1453 stays 1453, in
+its place in the order of reading. A single comma, full stop, colon, slash or hyphen between two digits joins them
+(rule W4), so 1,453, 3.5, 12:30 and 1453-1492 come out whole, and a per cent or currency sign next to a number goes
+with it (rule W5); after an Arabic letter, digits are Arabic numbers (rule W2), which a comma, full stop, colon or slash
+joins, and a hyphen does not. Of two numbers in a row, 10 and 20, the one read first is the one on the right of the
+page, each still read from left to right inside. A word in Latin script, its letters strongly left to right, takes the
+higher level as digits do; Hebrew numerals written as letters, alef for 1 and bet for 2, are Hebrew letters and follow
+the right-to-left order of the line.
+
+The base direction matters at the ends of a line. The algorithm is applied to the characters in display order, so
+with \texttt{base\_direction = nothing}, ketos's \texttt{auto}, the first strong character is the leftmost on the
+page, which on a line of Hebrew is where the line ends: a Hebrew line that ends with a word or an abbreviation in Latin
+script is then taken as written from left to right, and its text read comes out in the wrong order.
+\texttt{base\_direction = :R} gives every line of a Hebrew, Syriac or Arabic manuscript the base direction right to
+left, whatever its characters, as Kraken's documentation advises: the base direction of the training data.
+
 \nmsection{Beyond Kraken: words in red ink, and struck through in red}
 Kraken reads a line in grey and returns its characters alone, and CATMuS Medieval reads a single grey channel; the
 words a scribe or rubricator wrote in red, such as a running title, the start of a section, or the name of an authority
@@ -367,6 +385,26 @@ letter with its mark as one glyph where it has one; a word in red ink in red, an
 through with a red line (the package \texttt{ulem}). The text is set in a font of one's choice, Junicode by default,
 and the characters it lacks in a supplement, as Pollis Medieval Supplement has the four characters of CATMuS
 Medieval's alphabet that Junicode~2 lacks; with \texttt{right\_to\_left}, each line is set from the right.
+
+\nmsection{The characters of a transcription}
+Before a model reads a document, its characters can be checked against the model's alphabet: a character missing from
+it is never read. \fn{transcription\_text} gives the text of a transcription, the lines of an ALTO or PAGE file, a
+\texttt{.txt} file, or a folder of them in the order of their names; its characters, counted in NFD, as CATMuS Medieval
+writes them, a letter and its marks apart, are listed by \fn{show\_alphabet}, each with its code point, its count and its
+kind in words (\fn{character\_kind}), a combining mark on a dotted circle and a character of private use, as those of
+MUFI are, said in words, and written by \fn{write\_alphabet} to the JSON file Pollis's Transcription panel shows as a
+table.
+{\small\begin{verbatim}
+text = Base.Unicode.normalize(transcription_text("ground_truth"), :NFD)
+counts = Dict{Char, Int}()
+for c in text
+    isspace(c) || (counts[c] = get(counts, c, 0) + 1)
+end
+wanted = sort!(collect(counts); by = last, rev = true)
+show_alphabet(wanted)
+write_alphabet("alphabet.json", wanted)
+\end{verbatim}
+}
 
 \nmsection{Measuring the text read}
 \fn{error\_rates} gives the character error rate (CER) and word error rate (WER) of a text read against its ground
