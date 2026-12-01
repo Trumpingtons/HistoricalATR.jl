@@ -68,18 +68,14 @@ end
 
 What more there is to say of `character` than its kind ([`character_kind`](@ref)), in a sentence, or `nothing`: for a
 character of the Private Use Area, what it stands for, where known, as the abbreviation sign U+F1AC of the Medieval
-Unicode Font Initiative (MUFI) is. Counted in a form that puts a letter and its marks together (`:NFC` or `:NFKC`),
-what a character of a letter and its marks is made of, as ã = a + ◌̃ (U+0303), and, for a mark, that it is left apart
-where Unicode has no one character for the letter and the mark.
+Unicode Font Initiative (MUFI) is; and, counted in a form that puts a letter and its marks together (`:NFC` or
+`:NFKC`), for a mark, that it is left apart where Unicode has no one character for the letter and the mark.
 """
 function character_note(character::Char; form::Union{Symbol, Nothing} = nothing)
 	category = Base.Unicode.category_abbrev(character)
 	category == "Co" && return haskey(PRIVATE_USE_CHARACTERS, character) ? last(PRIVATE_USE_CHARACTERS[character]) : PRIVATE_USE_NOTE
-	composing(form) || return nothing
-	category[1] == 'M' && return replace(MARK_APART_NOTE, "NFC" => string(form))
-	parts = composed_parts(character)
-	isempty(parts) && return nothing
-	string(character, " = ", join((part == parts[1] ? string(part) : string(mark_shown(part), " (", code_point(part), ")") for part in parts), " + "))
+	composing(form) && category[1] == 'M' && return replace(MARK_APART_NOTE, "NFC" => string(form))
+	nothing
 end
 
 code_point(character::Char) = "U+" * uppercase(string(UInt32(character); base = 16, pad = 4))

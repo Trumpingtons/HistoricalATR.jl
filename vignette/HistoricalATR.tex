@@ -301,8 +301,9 @@ against a VGSL specification, its own or another, layer by layer, each layer of 
 with weights of the same shapes; a recognition model's alphabet against its output layer, its labels and the blank as
 many as the layer's units, and, given a text, the characters of the text counted in the model's normalization form,
 with those the alphabet lacks; a segmentation model's kinds of object against the maps of its output. It also gives
-the entries of the model's metadata worth reading, such as its best accuracy on the validation lines in training.
-\fn{show\_checks} prints them, and \fn{write\_model\_summary} writes them with \texttt{checks} for Pollis.
+the entries of the model's metadata worth reading, such as its best accuracy on the validation lines in training,
+and, with \texttt{source}, the file the weights were loaded from, which may be another than that of the
+specification, as a model fine-tuned from it is. \fn{show\_checks} prints them, and \fn{write\_model\_summary} writes them with \texttt{checks} for Pollis.
 {\small\begin{verbatim}
 model = load_model(:catmus_medieval)
 checks = check_model(model, "[1,120,0,1 ... O1c300]"; text = read("transcription.txt", String))
@@ -414,8 +415,8 @@ character, and so in the alphabet. \fn{show\_alphabet} lists the characters, eac
 its kind in a word (\fn{character\_kind}), a combining mark on a dotted circle; a character that needs more, as one of
 private use, as those of the Medieval Unicode Font Initiative (MUFI; \nmcite{haugen2015}{Haugen, 2015}) are, has a note
 (\fn{character\_note}), numbered N1, N2... in the order of the code points, characters with the same note sharing
-its number. In NFC, a character of a letter and its marks is a letter with mark, its note what it is made of, as
-ã = a + the combining tilde (U+0303), and a mark left apart has a note that says why. \fn{write\_alphabet} writes the characters of
+its number. In NFC, a character of a letter and its marks, as ã, is a letter with mark, and a mark left apart has a note
+that says why, all such marks sharing it. \fn{write\_alphabet} writes the characters of
 one or more forms to the JSON file Pollis's Transcription panel shows as tables side by side.
 {\small\begin{verbatim}
 text = transcription_text("ground_truth")
