@@ -3,7 +3,7 @@
 # its text, its code points and its Unicode category, for a segmentation model every kind of object it finds.
 
 """
-	write_model_summary(path, model; name = "", checks = nothing) -> path
+	write_model_summary(path, model; name = "", checks = nothing, source = nothing) -> path
 
 Write to `path` a JSON description of the recognition model `model`: its VGSL specification, the height and channels of
 the line image it reads, its layers in their order, and its alphabet, every label of its output; with `checks`, those
@@ -14,38 +14,45 @@ channels of its output, and by how much it divides the width of the line. A labe
 its text, its code points, the Unicode category of its first character, and its kind: `blank`, `latin` (a letter of
 a to z, upper or lower case), `letter` (any other letter), `mark` (a combining mark, written after the letter it
 stands on), `digit` (a number of any script) or `sign` (punctuation, symbols and spaces). `metadata` has the entries of
-its metadata worth reading, as [`check_model`](@ref) gives them, each a `key` and a `value`.
+its metadata worth reading, as [`check_model`](@ref) gives them, each a `key` and a `value`. `record` describes the model
+in one row, for a table of models: see [`model_record`](@ref); with `source`, the path of the file its weights were
+read from, it has the file's SHA-256 checksum, by which the same weights are known again.
 
 ```julia
 model = load_model(:catmus_medieval)
-write_model_summary("catmus_medieval.model.json", model; name = "CATMuS Medieval 1.6.2")
+write_model_summary("catmus_medieval.model.json", model; name = "CATMuS Medieval 1.6.2", source = model_path(:catmus_medieval))
 ```
 """
-function write_model_summary(path::AbstractString, model::LineRecognizer; name::AbstractString = "", checks = nothing)
+function write_model_summary(path::AbstractString, model::LineRecognizer; name::AbstractString = "", checks = nothing,
+		source::Union{Nothing, AbstractString} = nothing)
 	summary = model_summary(model, name)
+	summary["record"] = model_record(model; name, source, weights = summary["weights"])
 	checks === nothing || (summary["checks"] = checks_summary(checks))
 	write(path, JSON.json(summary))
 	path
 end
 
 """
-	write_model_summary(path, segmenter; name = "", checks = nothing) -> path
+	write_model_summary(path, segmenter; name = "", checks = nothing, source = nothing) -> path
 
 Write to `path` a JSON description of the segmentation model `segmenter`, as for a recognition model, with its
 `checks` when given, with `classes` in
 place of the alphabet: every kind of object the model finds, with the channel of the network's output that maps it and
 its group, `aux` (the starts and ends of the lines), `baselines` (a kind of line) or `regions` (a kind of region); and
-whether its lines are toplines and the regions that bound the outlines of the lines; and its `metadata`. Its layers are run on a page of
-the height it scales pages to, so the height of each layer's output is that of the page scaled, divided as the layers
-divide it.
+whether its lines are toplines and the regions that bound the outlines of the lines; its `metadata`; and its `record`,
+with the SHA-256 checksum of the file `source`. Its layers are run on a page of the height it scales pages to, so the
+height of each layer's output is that of the page scaled, divided as the layers divide it.
 
 ```julia
 segmenter = load_segmenter(:default_segmentation)
-write_model_summary("default_segmentation.model.json", segmenter; name = "Default Segmentation Model")
+write_model_summary("default_segmentation.model.json", segmenter; name = "Default Segmentation Model",
+	source = model_path(:default_segmentation))
 ```
 """
-function write_model_summary(path::AbstractString, model::BaselineSegmenter; name::AbstractString = "", checks = nothing)
+function write_model_summary(path::AbstractString, model::BaselineSegmenter; name::AbstractString = "", checks = nothing,
+		source::Union{Nothing, AbstractString} = nothing)
 	summary = model_summary(model, name)
+	summary["record"] = model_record(model; name, source, weights = summary["weights"])
 	checks === nothing || (summary["checks"] = checks_summary(checks))
 	write(path, JSON.json(summary))
 	path
@@ -157,6 +164,96 @@ end
 
 # The entries of a model's metadata worth reading, as check_model gives them, for a reader that does not run Julia
 metadata_summary(model) = [Dict{String, Any}("key" => key, "value" => value) for (key, value) in metadata_entries(model)]
+
+"""
+	model_record(model; name = "", source = nothing, weights = nothing) -> Dict
+
+`model`, a recognition or segmentation model, in one row of a table of models, every entry of its metadata kept, an
+entry it lacks `nothing`:
+
+- where it comes from: `label`, a short name, `catmus-medieval-1.6.2` for CATMuS Medieval, `catmus-medieval-1.6.2:czech`
+  for a model fine-tuned from it with the label `czech`, else the name of its file without its extension, else `name`;
+  `name`, the name given; `file`, the path `source`; `sha256`, the SHA-256 checksum of that file; `base_model`, the
+  label of the model it was fine-tuned from; `languages` and `training_data`, the languages and the transcribed lines it
+  was trained on; and `references`, the keys of the works that describe it, in the Pollis library of references,
+  separated by `; `. A published model Seshat downloads (`model_path`) is known by its checksum; a model saved after
+  [`fine_tune`](@ref) by the entry `seshat` of its metadata; another file says none of these;
+- how it reads: `model_type`; for a recognition model `normalization` (the Unicode normalization form of its texts),
+  `normalize_whitespace`, `seg_type` (the kind of line it reads) and `labels` (the labels of its output, the blank left
+  out); for a segmentation model `topline` (whether it finds toplines) and `kinds` (the kinds of line and region it
+  finds); `one_channel_mode` (its colour mode), `legacy_polygons` and `weights`, the number of its weights;
+- its training: `best_accuracy` and `best_word_accuracy`, the best character and word accuracies on the lines set aside
+  to check it, `checkpoints`, the times they were measured, `last_train_loss`, the loss on the training lines at the
+  last of them, and `hyper_params`, every setting of its training as its metadata keeps it.
+"""
+function model_record(model::Union{LineRecognizer, BaselineSegmenter}; name::AbstractString = "",
+		source::Union{Nothing, AbstractString} = nothing, weights = nothing)
+	metadata = model.metadata
+	sha = source === nothing ? "" : bytes2hex(open(SHA.sha256, source))
+	origin = model_origin(metadata, sha)
+	label = !isempty(origin.label) ? origin.label : source !== nothing ? first(splitext(basename(source))) : name
+	parameters = json_value(get(metadata, "hyper_params", nothing))
+	training = training_measures(metadata)
+	text(key) = (value = get(metadata, key, nothing); value isa AbstractString ? value : nothing)
+	flag(key) = (value = get(metadata, key, nothing); value isa Bool ? value : nothing)
+	record = Dict{String, Any}("label" => label, "name" => name, "file" => source, "sha256" => isempty(sha) ? nothing : sha,
+		"base_model" => blank_nothing(origin.base_model), "languages" => blank_nothing(origin.languages),
+		"training_data" => blank_nothing(origin.training_data),
+		"references" => isempty(origin.references) ? nothing : join(origin.references, "; "),
+		"model_type" => model isa LineRecognizer ? "recognition" : "segmentation",
+		"one_channel_mode" => text("one_channel_mode"), "legacy_polygons" => flag("legacy_polygons"), "weights" => weights,
+		"best_accuracy" => training.best_accuracy, "best_word_accuracy" => training.best_word_accuracy,
+		"checkpoints" => training.checkpoints, "last_train_loss" => training.last_train_loss,
+		"hyper_params" => parameters isa AbstractDict ? parameters : nothing)
+	if model isa LineRecognizer
+		record["normalization"] = (form = default_normalization(model); form === nothing ? nothing : string(form))
+		record["normalize_whitespace"] = parameters isa AbstractDict ? get(parameters, "normalize_whitespace", nothing) : nothing
+		record["seg_type"] = text("seg_type")
+		record["labels"] = count(!isempty, model.codec)
+	else
+		record["topline"] = model.topline
+		record["kinds"] = join([class for group in ("baselines", "regions") if haskey(model.class_mapping, group)
+			for class in sort!(collect(keys(model.class_mapping[group])))], ", ")
+	end
+	record
+end
+
+blank_nothing(text::AbstractString) = isempty(text) ? nothing : text
+
+# Where a model comes from: the entry `seshat` of its metadata, which fine_tune writes, else the published model whose
+# file has the SHA-256 checksum `sha`, else nothing known
+function model_origin(metadata::AbstractDict, sha::AbstractString)
+	own = get(metadata, "seshat", nothing)
+	own isa AbstractString && (own = JSON.parse(own))
+	if own isa AbstractDict
+		field(key) = (value = get(own, key, ""); value isa AbstractString ? value : "")
+		references = get(own, "references", String[])
+		return (label = field("label"), base_model = field("base_model"), languages = field("languages"),
+			training_data = field("training_data"), references = String[string(r) for r in references if r isa AbstractString])
+	end
+	for published in values(MODELS)
+		published.sha256 == sha && return (label = published.label, base_model = "", languages = published.languages,
+			training_data = published.training_data, references = copy(published.references))
+	end
+	(label = "", base_model = "", languages = "", training_data = "", references = String[])
+end
+
+# The measures of a model's training in its metadata: the best character and word accuracies on the lines set aside,
+# from `accuracy` (Kraken's) or the `metrics` of each checkpoint (Kraken's and fine_tune's), how many checkpoints, and
+# the training loss at the last
+function training_measures(metadata::AbstractDict)
+	accuracy = json_value(get(metadata, "accuracy", Any[]))
+	metrics = json_value(get(metadata, "metrics", Any[]))
+	accuracy isa AbstractVector || (accuracy = Any[])
+	metrics isa AbstractVector || (metrics = Any[])
+	measured = [m[2] for m in metrics if m isa AbstractVector && length(m) >= 2 && m[2] isa AbstractDict]
+	measure(key) = Float64[m[key] for m in measured if get(m, key, nothing) isa Real]
+	characters = isempty(accuracy) ? measure("val_accuracy") : Float64[last(a) for a in accuracy if a isa AbstractVector && !isempty(a) && last(a) isa Real]
+	words = measure("val_word_accuracy")
+	loss = isempty(measured) ? nothing : get(measured[end], "train_loss", nothing)
+	(best_accuracy = isempty(characters) ? nothing : maximum(characters), best_word_accuracy = isempty(words) ? nothing : maximum(words),
+		checkpoints = max(length(accuracy), length(metrics)), last_train_loss = loss isa Real ? Float64(loss) : nothing)
+end
 
 # The layers of a network that reads images `height` high in `channels` channels, run on an empty image `width` wide
 # (wide enough that the poolings and strides divide it exactly) for the shapes of their outputs

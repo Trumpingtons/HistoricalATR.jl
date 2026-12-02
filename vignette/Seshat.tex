@@ -152,7 +152,7 @@ Measuring & \fn{error\_rates}, \fn{write\_comparison} & The share of characters 
 Ground truth & \fn{align\_text}, \fn{write\_texts} & A transcription of a page without its line breaks, such as an edition or a typed text, cut into the page's lines by lining it up with a model's reading; and the texts of the lines written into the page's ALTO or PAGE file \\
 Loss & \fn{ctc\_loss}, \fn{ctc\_gradient} & The measure of mistakes that Kraken's training uses (the CTC loss) on a batch of lines and their transcriptions, and which way each weight of the network should change to make it smaller (its gradient) \\
 Training & \fn{fine\_tune}, \fn{save\_model} & The model trained further on transcribed pages, as Kraken's \texttt{ketos train -i} trains it, with a report of each pass through the lines, and saved as a Kraken model file, safetensors or Core ML \\
-Description & \fn{write\_model\_summary} & A JSON description of a reading or line-finding model, for programs that do not run Julia: its layers, each with what it does, its number of weights and the size of what it passes on, its alphabet or the kinds of object it finds, and the information stored with its weights \\
+Description & \fn{write\_model\_summary}, \fn{model\_record} & A JSON description of a reading or line-finding model, for programs that do not run Julia: its layers, each with what it does, its number of weights and the size of what it passes on, its alphabet or the kinds of object it finds, and the information stored with its weights; and the model as one row of a table of models, every entry of its metadata a column \\
 \end{valuetable}
 
 \nmsub{Use}
@@ -388,6 +388,16 @@ file the VGSL code was read from, \texttt{same\_file} says whether the two are o
 own weights are loaded for its own design: the weights then fit by construction, and \fn{show\_checks} says so, while
 the tests of the file against itself are still made. \fn{show\_checks} prints the tests, and
 \fn{write\_model\_summary} saves them with \texttt{checks} for Pollis.
+
+\fn{model\_record}, which \fn{write\_model\_summary} adds to its description, gives the model as one row, so that
+models can be set side by side in a table: a label, the languages and lines it was trained on, the model it was
+fine-tuned from, the keys of the articles that describe it, how it writes letters with accents, its best accuracy and
+word accuracy in training, the loss last measured, and each setting of its training, every entry present even when it
+is empty. Kraken's model files carry no languages, training lines or articles. Seshat knows them for the two models it
+downloads, which it recognises by the SHA-256 checksum of the file given as \texttt{source}: labelled
+\texttt{catmus-medieval-1.6.2} and \texttt{default-segmentation}, they cite \nmcite{clerice2024}{Clérice et al.\ (2024)} and
+\nmcite{kiessling2020}{Kiessling (2020)}. For a model trained by \fn{fine\_tune}, they come from its metadata (see below); for any other model, its label
+is the name of its file, and the rest is empty.
 {\small\begin{verbatim}
 model = load_model(:catmus_medieval)
 checks = check_model(model, "[1,120,0,1 ... O1c300]"; text = read("transcription.txt", String))
@@ -948,7 +958,10 @@ lines were grey or in colour; \texttt{legacy\_polygons} false; \texttt{model\_ty
 alphabet and VGSL code, which Kraken keeps in its metadata too. The settings of the model's earlier training
 (\texttt{hyper\_params}) are kept, including the Unicode form of its texts, so that a model trained again writes its
 texts as before. Kraken, trained for one epoch on two Czech pages, wrote a model without them, and with \texttt{metrics}
-empty.
+empty. Seshat adds an entry of its own, \texttt{seshat}, that says where the model comes from: the label of the model
+it started from with \texttt{label} after a colon (\texttt{catmus-medieval-1.6.2:czech} for \texttt{label =
+"czech"}, \texttt{fine-tuned} by default), the label and references of the model it started from, the folders of the pages trained on,
+and the languages given with \texttt{languages}. \fn{model\_record} reads it.
 
 \nmsection{Models of other kinds}
 \fn{recognize}, \fn{fine\_tune} and \fn{segment} work with any model that answers a short list of questions Seshat asks
@@ -1087,6 +1100,57 @@ Where TCP's way of writing differs from the page, the model learns TCP's, such a
 a Core ML file, the trained model is read by Kraken 7.2, with its 221 characters and the metadata of its training, and
 Kraken reads the 191 lines that its default line-finding model finds on pages 9, 37, 141, 306 and 478 with the same
 text as Seshat, on every line.
+
+\nmsection{Fields of application}
+Seshat reads whatever a Kraken model reads. From one field to the next, what changes is the script, the language, the
+layout of the page and the direction of writing, which decide the reading model, \texttt{text\_direction} and whether
+the model is trained further on pages of the document itself.
+
+\begin{valuetable}{@{}P{30mm} L P{32mm} P{22mm}@{}}
+Field & Documents & Reading model & Direction \\ \midrule
+Medieval manuscripts & The ICDAR 2026 test pages; the \emph{Très Riches Heures} and the \emph{Belles Heures} of the Duke of Berry & CATMuS Medieval & Left to Right \\
+Early printed books & Newton's \emph{Principia}; Shakespeare's First Folio; Galileo's \emph{Sidereus Nuncius}, \emph{Dialogo} and \emph{Discorsi} & CATMuS-Print, trained further & Left to Right \\
+Leonardo da Vinci's codices & The Codex Atlanticus, Arundel and Leicester, the Forster codices, the Paris manuscripts & CATMuS Medieval, trained further & Mirror Writing \\
+Classical works in medieval copies & Lucretius in Leiden; the Venetus A of the \emph{Iliad}; the Clarke Plato & CATMuS Medieval for Latin; a model of Greek & Left to Right \\
+\end{valuetable}
+
+\nmsub{Medieval manuscripts}
+CATMuS Medieval is the model of this field; its error rates on the ICDAR 2026 test pages are those of \emph{How it was
+checked}, from 3.98\% of characters in French to 25.92\% in Czech, which it never learnt. \fn{fine\_tune} trains it
+further on a few transcribed pages of a manuscript it reads poorly. The two books of hours of John, Duke of Berry, the
+\emph{Belles Heures} (The Metropolitan Museum of Art, The Cloisters, about 1405 to 1409) and the \emph{Très Riches
+Heures} (Musée Condé, Chantilly, MS 65, begun about 1411, completed by Jean Colombe about 1485 to 1489), are in Latin, in
+a Gothic book hand, but most of each page is painting: a few lines under a miniature and within borders of foliage,
+which the line-finding model may take for lines, and painted initials that a reading model may leave out. Their rubrics
+in red are what \fn{ink\_colours} tells apart; the gold of the calendar's great feasts is not one of its colours.
+
+\nmsub{Early printed books: Latin, English and Italian}
+A model of handwriting reads print poorly, as the \emph{Principia} shows; CATMuS-Print, trained further on pages
+cut into lines by \fn{align\_text}, reads it with 0.29\% of characters wrong. Shakespeare's First Folio (London, 1623)
+is in Early Modern English, in roman type with the long s, u and v by their place in the word (\emph{vnto},
+\emph{haue}), in two columns to a page, the speakers' names shortened and the stage directions in italic: the
+line-finding model has to keep the columns apart. Galileo's \emph{Sidereus Nuncius} (Venice, 1610) is in Latin, with
+engravings of the Moon among the lines; his \emph{Dialogo} (Florence, 1632) in Italian, with notes in italic in the
+margins; his \emph{Discorsi} (Leiden, 1638) in Italian with a treatise in Latin within it, two languages on one page.
+
+\nmsub{Leonardo da Vinci's codices}
+Leonardo's notebooks, gathered after his death into codices, the Codex Atlanticus (Biblioteca Ambrosiana, 1,119
+leaves), the Codex Arundel (British Library, Arundel MS 263), the Codex Leicester, the Forster codices (Victoria and
+Albert Museum) and the twelve Paris manuscripts (Institut de France), are in mirror writing, read with
+\texttt{text\_direction = "horizontal-lr"} on the page turned over (\emph{Mirror Writing}). His Italian is that of
+Florence in his own spelling, words joined or cut unlike modern Italian, in a hand of his own, which CATMuS Medieval
+reads only after training further on transcribed pages. Notes stand around and within drawings, at an angle or upside
+down, and a line written the ordinary way is backwards on the turned page.
+
+\nmsub{Classical works in medieval copies}
+Ancient works survive mostly in medieval copies. Lucretius is known above all from two Carolingian manuscripts of the
+9th century in Leiden, the \emph{Oblongus} (Voss.\ Lat.\ F.\ 30) and the \emph{Quadratus} (Voss.\ Lat.\ Q.\ 94):
+Latin, one verse to a line, with glosses between the lines and in the margins that the line-finding model finds as lines
+of their own. Greek needs another model: CATMuS Medieval learnt the Latin alphabet, and Greek letters, accents and
+breathings need outputs of their own, which \fn{fine\_tune} adds with \texttt{resize = :union} or \texttt{:new}. The
+Clarke Plato (Bodleian Library, MS. E. D. Clarke 39), copied in 895, and the Venetus A of the \emph{Iliad} (Biblioteca
+Nazionale Marciana, Gr.\ Z.\ 454, 10th century), whose text stands in the middle of the page with the scholia, the notes
+of ancient commentators, in smaller writing around it, are in Greek minuscule.
 
 \nmsection{Glossary}
 {\small

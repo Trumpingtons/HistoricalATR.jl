@@ -111,7 +111,8 @@ end
 
 # The entries of a model's metadata worth reading, those it has, as pairs of a key and a value: for a recognition model
 # its normalization form, whether runs of whitespace are made one space, the kind of line it reads, its colour mode and
-# its best accuracy on the validation lines with the number of checkpoints it was measured at; for a segmentation model
+# its best accuracy on the validation lines (from Kraken's accuracy, or the metrics fine_tune writes) with the number of
+# checkpoints it was measured at; for a segmentation model
 # whether it finds baselines or toplines and its colour mode
 function metadata_entries(model::Union{LineRecognizer, BaselineSegmenter})
 	metadata = model.metadata
@@ -127,10 +128,10 @@ function metadata_entries(model::Union{LineRecognizer, BaselineSegmenter})
 	end
 	mode = get(metadata, "one_channel_mode", nothing)
 	mode isa AbstractString && push!(entries, "one_channel_mode" => mode)
-	accuracy = json_value(get(metadata, "accuracy", Any[]))
-	if accuracy isa AbstractVector && !isempty(accuracy)
-		push!(entries, "best_accuracy" => maximum(last, accuracy))
-		push!(entries, "checkpoints" => length(accuracy))
+	training = training_measures(metadata)
+	if training.best_accuracy !== nothing
+		push!(entries, "best_accuracy" => training.best_accuracy)
+		push!(entries, "checkpoints" => training.checkpoints)
 	end
 	entries
 end

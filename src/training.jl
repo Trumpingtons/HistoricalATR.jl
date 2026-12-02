@@ -321,6 +321,10 @@ Keywords, Kraken's defaults first, but for the size of a batch:
 - `rng = Random.default_rng()`: the shuffling of the lines, the validation lines, the dropout, the augmentation and the
   new labels' weights.
 - `verbose = true`: a line for each epoch.
+- `label = "fine-tuned"` and `languages = ""`: where the model comes from, kept in its metadata as the entry `seshat`, of
+  Seshat's own, which [`model_record`](@ref) reads: its label, that of `model` followed by `:` and `label`, as
+  `catmus-medieval-1.6.2:czech`; the label of `model`, its base model; the folders of `pages`, its training data;
+  `languages`, the languages of `pages`; and the references of `model`.
 
 `report` gives the epochs (each with its mean loss per line, character and word accuracies, seconds and the learning
 rate of its last step), the best of
@@ -334,7 +338,7 @@ function fine_tune(model::AbstractRecognizer, pages::AbstractVector{<:AbstractSt
 		normalization = default_normalization(model), reorder::Bool = true,
 		base_direction::Union{Nothing, Symbol} = nothing, resize::Symbol = :fail, augment::Bool = false,
 		rng = Random.default_rng(), verbose::Bool = true,
-		backend::ADTypes.AbstractADType = ADTypes.NoAutoDiff())
+		backend::ADTypes.AbstractADType = ADTypes.NoAutoDiff(), label::AbstractString = "fine-tuned", languages::AbstractString = "")
 	batch_size === :auto && (batch_size = Sys.CPU_THREADS)
 	batch_size isa Int && batch_size >= 1 ||
 		throw(ArgumentError("batch_size is a number of lines (1 or more) or :auto, not $(repr(batch_size))."))
@@ -476,6 +480,7 @@ function fine_tune(model::AbstractRecognizer, pages::AbstractVector{<:AbstractSt
 		stopping && epoch >= min_epochs && break
 	end
 	result = record_training(with_layers(tuned, best_layers, labels(tuned)), history[1:best], train)
+	result isa LineRecognizer && (result.metadata["seshat"] = fine_tune_origin(model, pages, label, languages))
 	result, (epochs = history, best = best, training_lines = length(train), validation_lines = length(valid),
 		skipped_lines = skipped, added_characters = missing_characters, removed_characters = removed_characters)
 end
@@ -498,6 +503,18 @@ function trained_metadata(model::LineRecognizer, epochs, lines::Vector{TrainingL
 	out["codec"] = codec_map(model)
 	out["vgsl"] = model.vgsl
 	out
+end
+
+"""
+Where a model fine-tuned from `model` on `pages` comes from, as `fine_tune` keeps it in its metadata (`seshat`): its
+label, that of `model` (as `model_record` finds it, from the checksum of the file it was read from) followed by `:` and
+`label`; the label of `model`; the folders of `pages`; `languages`; and the references of `model`.
+"""
+function fine_tune_origin(model::LineRecognizer, pages::AbstractVector{<:AbstractString}, label::AbstractString, languages::AbstractString)
+	base = model_origin(model.metadata, isempty(model.file) ? "" : bytes2hex(SHA.sha256(model.file)))
+	base_label = isempty(base.label) ? "unknown" : base.label
+	Dict{String, Any}("label" => string(base_label, ":", label), "base_model" => base_label,
+		"training_data" => join(unique(dirname.(abspath.(pages))), "; "), "languages" => languages, "references" => base.references)
 end
 
 """`model` with Kraken's metadata of a model it has trained (`trained_metadata`)."""

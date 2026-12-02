@@ -1,11 +1,19 @@
 # The published models Seshat reads by name, downloaded once into a scratch space and checked against their
 # SHA-256 checksums.
 
-"""A published model: where it is downloaded from, its file name and its SHA-256 checksum."""
+"""
+A published model: where it is downloaded from, its file name and its SHA-256 checksum; and where it comes from, which
+its file does not say: its label, the languages and the collection of transcribed lines it was trained on, and the keys
+of the works that describe it, in the Pollis library of references.
+"""
 struct PublishedModel
 	url::String
 	file::String
 	sha256::String
+	label::String
+	languages::String
+	training_data::String
+	references::Vector{String}
 end
 
 const MODELS = Dict(
@@ -13,12 +21,15 @@ const MODELS = Dict(
 	:catmus_medieval => PublishedModel(
 		"https://zenodo.org/api/records/21488839/files/catmus-medieval-1.6.0.mlmodel/content",
 		"catmus-medieval-1.6.0.mlmodel",
-		"227d10f15a936c2492105b7796a6152647c742f248af117856f417008eadbc9c"),
+		"227d10f15a936c2492105b7796a6152647c742f248af117856f417008eadbc9c",
+		"catmus-medieval-1.6.2", "Old and Middle French, Latin, Spanish and other languages of Spain, Italian",
+		"CATMuS Medieval", ["CPVCC...2024a"]),
 	# The default segmentation model, as Kraken 7.2 ships it, the file blla.mlmodel (Apache 2.0)
 	:default_segmentation => PublishedModel(
 		"https://raw.githubusercontent.com/mittagessen/kraken/7.2/kraken/blla.mlmodel",
 		"blla.mlmodel",
-		"a3ccc7309fe8df62d1cbd372706edc73db6a2a32806e3758522ed8528a734073"),
+		"a3ccc7309fe8df62d1cbd372706edc73db6a2a32806e3758522ed8528a734073",
+		"default-segmentation", "", "", ["Kie2020a"]),
 )
 
 # Earlier names of the published models, which still load them
