@@ -2,6 +2,7 @@
 % Compile from this folder with: julia -e 'using PollisTeX; display(compile("Seshat.tex"))'
 % The values of How it was checked come from the comparisons with Kraken and PyTorch run on the days the text names.
 \input{vignette_style}
+\usetikzlibrary{calc}
 
 % A package Pollis needs for a page of its own, not one that reproduces a paper: its own header, key facts and credit
 \renewcommand{\vignetteauthor}{Antonio Saragga Seabra}
@@ -96,6 +97,46 @@ what Kraken 7.2 does. Neither model is bundled with the package. Kraken's defaul
 Kraken under the Apache 2.0 licence, is downloaded from Kraken's repository as Kraken 7.2 ships it, and CATMuS Medieval,
 under the Creative Commons Attribution 4.0 licence, from Zenodo. Each download is checked against its SHA-256 checksum
 (a fingerprint of the file), and both keep their licences.
+
+\textbf{The steps in Pollis.} The Transcription panel of Pollis (\menupath{Explore}\gt\menupath{Transcription}\gt
+\menupath{Transcribe a Document...}) runs Seshat in seven steps, drawn below from left to right. Not every step is
+needed: Document Alphabet (step 2) and Hand Transcription Benchmark (step 7) each need a transcription made by hand, which most documents
+do not have, and a lines file of your own, taken in step 6.1, makes Segmentation Phase (step 5) unneeded.
+\begin{center}
+\resizebox{\linewidth}{!}{%
+\begin{tikzpicture}[font=\footnotesize, x=1cm, y=1cm,
+  box/.style={draw=soft, line width=0.6pt, rounded corners=3pt, fill=white, minimum width=2.6cm, minimum height=1.2cm},
+  optbox/.style={box, dashed},
+  num/.style={circle, fill=deepamber, text=white, font=\bfseries\scriptsize, inner sep=0pt, minimum size=4.4mm},
+  optnum/.style={circle, draw=deepamber, line width=0.8pt, text=deepamber, font=\bfseries\scriptsize, inner sep=0pt, minimum size=4.2mm},
+  title/.style={anchor=west, align=left, font=\scriptsize, inner sep=0pt, text width=1.85cm, execute at begin node={\hyphenpenalty=10000\relax}},
+  arrow/.style={-latex, draw=soft, line width=0.6pt},
+  around/.style={arrow, dashed},
+  part/.style={font=\scriptsize\bfseries, text=soft}]
+  \foreach \i/\t/\o in {1/Document/0, 2/Document\\Alphabet/1, 3/Neural Network\\Architecture/0,
+      4/Load and Check\\Parameter\\Weights/0, 5/Segmentation\\Phase/0, 6/Recognition\\Phase/0, 7/Hand Transcription\\Benchmark/1} {
+    \pgfmathsetmacro{\x}{(\i-1)*3.05}
+    \ifnum\o=1 \node[optbox] (b\i) at (\x,0) {}; \node[optnum] at (\x-0.98,0) {\i};
+    \else \node[box] (b\i) at (\x,0) {}; \node[num] at (\x-0.98,0) {\i}; \fi
+    \node[title] at (\x-0.68,0) {\t};
+  }
+  \node[draw=soft, rounded corners=6pt, minimum width=1cm, minimum height=0.55cm, font=\scriptsize, text=soft] (end) at (20.2,0) {End};
+  \foreach \i/\j in {1/2, 2/3, 3/4, 4/5, 5/6, 6/7} {\draw[arrow] (b\i.east) -- (b\j.west);}
+  \draw[arrow] (b7.east) -- (end.west);
+  % the parts
+  \foreach \a/\b/\n in {1/2/DATASETS, 3/4/MODELS, 5/6/TRANSCRIPTION, 7/7/VALIDATION} {
+    \draw[soft!60, line width=0.4pt] ($(b\a.north west)+(0,0.9)$) -- ($(b\b.north east)+(0,0.9)$);
+    \node[part, anchor=south] at ($(b\a.north west)!0.5!(b\b.north east)+(0,0.95)$) {\n};
+  }
+  % the ways around the optional steps, and around step 5
+  \draw[around] (b1.north) .. controls +(0,0.7) and +(0,0.7) .. (b3.north);
+  \draw[around] (b6.north) .. controls +(0,0.7) and +(0,0.7) .. (end.north);
+  \draw[around] (b4.south) .. controls +(0,-0.75) and +(0,-0.75) .. (b6.south);
+  \node[font=\scriptsize\itshape, text=soft] at ($(b5.south)+(0,-0.78)$) {6.1 A lines file of your own};
+\end{tikzpicture}}
+
+{\scriptsize\color{soft} Dashed: an optional step, with the way around it, or a way around steps.}
+\end{center}
 
 \nmsection{From a page image to its text}
 \begin{valuetable}{@{}P{25mm} P{40mm} L@{}}
@@ -481,7 +522,20 @@ just as Pollis Medieval Supplement has the four characters of CATMuS Medieval's 
 \texttt{right\_to\_left}, each line is set from the right.
 
 \nmsection{The characters of a transcription}
-Before a model reads a document, the characters you expect can be checked against the model's alphabet: a character
+\nmsub{The document alphabet and the model alphabet}
+Two alphabets meet when a reading model reads a document. The \textbf{document alphabet} is the set of characters the
+document itself uses, with how often each appears: it belongs to the document, and can be known only from a
+transcription of it made by hand (its ground truth), or of documents like it, so that most documents have none. The
+\textbf{model alphabet} is the set of characters the model can write, one for each output of its last layer (Kraken's
+\emph{codec}): it belongs to the model, is fixed by the pages it was trained on, and is stored in its file;
+CATMuS Medieval's has 251 characters. A character of the document alphabet missing from the model alphabet can never
+be read, wherever it stands; \fn{check\_model} with \texttt{text} lists such characters, both alphabets counted in
+the Unicode form of the model's, and \fn{fine\_tune} with \texttt{resize = :union} gives them outputs of their own.
+A character of the model alphabet missing from the document alphabet is never needed, though the model may still
+write it by mistake.
+
+\nmsub{Counting the characters}
+Before a model reads a document, the characters you expect can be checked against the model alphabet: a character
 missing from it can never be read. \fn{transcription\_text} gives the text of a transcription: the lines of an ALTO or
 PAGE file, a \texttt{.txt} file, or a folder of them in the order of their names. \fn{count\_characters} counts its
 characters, leaving out spaces.
@@ -964,6 +1018,7 @@ text as Seshat, on every line.
 \item[Convolution] A layer that slides small filters over an image, each saying, at every position, how closely the pixels under it match its pattern, such as a stroke or a curve. A network of such layers is a convolutional neural network (CNN); the first layers of both Kraken's line-finding model and its reading models are convolutions.
 \item[Core ML] Apple's file format for trained models, \texttt{.mlmodel}. It was Kraken's format for models until safetensors became its default, and Kraken still reads and writes it.
 \item[CTC] Connectionist temporal classification, a way of training a network to read a sequence, such as a line, without being told where each character lies in it. At each point the network gives a probability for each character and for the blank, and the measure of mistakes adds up every way the transcription could be laid along the line (\nmcite{graves2006}{Graves et al. (2006)}).
+\item[Document alphabet] The set of characters a document uses, with how often each appears, known from a transcription of it made by hand, as \fn{count\_characters} counts them.
 \item[Dropout] In training, a layer that switches off numbers, or whole channels, at random, so that the network does not lean on any one of them. It changes nothing when the model reads.
 \item[Epoch] One pass of training through all the training lines.
 \item[eScriptorium] A free web platform for transcribing documents, from the École Pratique des Hautes Études in Paris, which finds and reads the lines of pages with Kraken and saves ALTO and PAGE files.
@@ -988,6 +1043,7 @@ text as Seshat, on every line.
 \item[Metadata] Information stored with a model's weights about the model: for example, the Unicode form of its texts, the kind of lines it reads and its best accuracy in training.
 \item[METS] Metadata Encoding and Transmission Standard, a file format (in XML), kept with the Library of Congress, that describes a digitised object, such as a manuscript or a book, as a whole: its files, such as the images of its pages and their ALTO files, their order, and what is known about it. Libraries often deliver METS and ALTO together.
 \item[Model] A trained neural network: its architecture, its weights and, for reading, its alphabet, saved together in a model file, \texttt{.mlmodel} or \texttt{.safetensors}.
+\item[Model alphabet] The set of characters a reading model can write, one for each output of its last layer, fixed by the pages it was trained on and stored in its file; Kraken's codec.
 \item[NFC] One of Unicode's two ways of storing a letter with an accent (\emph{Normalization Form C}, ``composed''): as one character where Unicode has one, such as ā, and as the letter followed by the accent where it has none.
 \item[NFD] The other way (\emph{Normalization Form D}, ``decomposed''): a letter with an accent, such as ā, is always stored as the letter followed by the accent. CATMuS Medieval reads in NFD.
 \item[NNlib.jl] Julia's library of neural-network functions, among them convolutions, pooling and activations, on which Flux.jl and Lux.jl are built.
