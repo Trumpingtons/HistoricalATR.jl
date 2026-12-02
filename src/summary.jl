@@ -13,7 +13,8 @@ filters of a convolution, the window of a pooling, the units of an LSTM...), its
 channels of its output, and by how much it divides the width of the line. A label gives its number (0 is the blank),
 its text, its code points, the Unicode category of its first character, and its kind: `blank`, `latin` (a letter of
 a to z, upper or lower case), `letter` (any other letter), `mark` (a combining mark, written after the letter it
-stands on), `digit` (a number of any script) or `sign` (punctuation, symbols and spaces).
+stands on), `digit` (a number of any script) or `sign` (punctuation, symbols and spaces). `metadata` has the entries of
+its metadata worth reading, as [`check_model`](@ref) gives them, each a `key` and a `value`.
 
 ```julia
 model = load_model(:catmus_medieval)
@@ -34,7 +35,7 @@ Write to `path` a JSON description of the segmentation model `segmenter`, as for
 `checks` when given, with `classes` in
 place of the alphabet: every kind of object the model finds, with the channel of the network's output that maps it and
 its group, `aux` (the starts and ends of the lines), `baselines` (a kind of line) or `regions` (a kind of region); and
-whether its lines are toplines and the regions that bound the outlines of the lines. Its layers are run on a page of
+whether its lines are toplines and the regions that bound the outlines of the lines; and its `metadata`. Its layers are run on a page of
 the height it scales pages to, so the height of each layer's output is that of the page scaled, divided as the layers
 divide it.
 
@@ -138,7 +139,8 @@ function model_summary(model::LineRecognizer, name::AbstractString)
 	labels = [label_summary(index - 1, text) for (index, text) in enumerate(model.codec)]
 	Dict("name" => name, "model_type" => "recognition", "vgsl" => model.vgsl,
 		"input" => Dict("height" => model.height, "channels" => model.channels),
-		"layers" => layers, "weights" => sum(layer -> layer["weights"], layers; init = 0), "labels" => labels)
+		"layers" => layers, "weights" => sum(layer -> layer["weights"], layers; init = 0), "labels" => labels,
+		"metadata" => metadata_summary(model))
 end
 
 function model_summary(model::BaselineSegmenter, name::AbstractString)
@@ -150,8 +152,11 @@ function model_summary(model::BaselineSegmenter, name::AbstractString)
 	Dict("name" => name, "model_type" => "segmentation", "vgsl" => model.vgsl,
 		"input" => Dict("height" => model.height, "channels" => model.channels),
 		"layers" => layers, "weights" => sum(layer -> layer["weights"], layers; init = 0), "classes" => classes,
-		"topline" => model.topline, "bounding_regions" => model.bounding_regions)
+		"topline" => model.topline, "bounding_regions" => model.bounding_regions, "metadata" => metadata_summary(model))
 end
+
+# The entries of a model's metadata worth reading, as check_model gives them, for a reader that does not run Julia
+metadata_summary(model) = [Dict{String, Any}("key" => key, "value" => value) for (key, value) in metadata_entries(model)]
 
 # The layers of a network that reads images `height` high in `channels` channels, run on an empty image `width` wide
 # (wide enough that the poolings and strides divide it exactly) for the shapes of their outputs
