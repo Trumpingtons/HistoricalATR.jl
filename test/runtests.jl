@@ -261,6 +261,20 @@ end
 			@test [[(l.id, l.baseline, l.boundary) for l in read_page(file).lines] for file in (alto, pagexml)] == [lines, lines]
 		end
 	end
+	@testset "the pages read matched to a ground truth, a page with lines not transcribed left out" begin
+		mktempdir() do folder
+			# a .txt file with a blank line, and the ALTO file of the test page with its first line's words emptied
+			write(joinpath(folder, "f1.txt"), "a b\n\nc\n")
+			alto = read(joinpath(DATA, "page.alto.xml"), String)
+			write(joinpath(folder, "page.alto.xml"), replace(alto, "CONTENT=\"In\"" => "CONTENT=\"\"", "CONTENT=\"principio\"" => "CONTENT=\"\"", "CONTENT=\"erat\"" => "CONTENT=\"\""))
+			truth = transcribed_pages(folder)
+			lines = length(FIXTURES["xml"]["page.alto.xml"])
+			pages = [Page("f1.png", 0, 0, TextLine[]), Page("page.png", 0, 0, TextLine[]), Page("f3.png", 0, 0, TextLine[])]
+			predictions = [[Prediction("l1", "a b", Character[]), Prediction("l2", "c", Character[])], [Prediction("l1", "x", Character[])], Prediction[]]
+			@test (truth["f1"], compare_pages(pages, predictions, truth)) ==
+				(["a b", "c"], ([("f1.png", ["a b", "c"], ["a b", "c"])], [("page.png", lines - 1, lines)]))
+		end
+	end
 	@testset "the colour of the ink of each word on a drawn line: black, red, struck through in red" begin
 		# paper with words in black ink in columns 11 to 30, in red ink in 61 to 80, and in black ink in 111 to 130 struck
 		# through by a red line two rows high; 75 steps, two columns each

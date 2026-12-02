@@ -81,15 +81,69 @@ function aligned_runs(a::Vector{Char}, b::Vector{Char})
 end
 
 """
-	write_comparison(path, pages; form = :NFD)
+	transcribed_pages(path) -> Dict{String, Vector{String}}
+
+The transcription of each page at `path`, made by hand or by another program: an ALTO or PAGE file, a `.txt` file named
+after its page image, or a folder of them. Gives the lines of each page under the name of its image without its
+extension, by which the pages read are matched to it. The blank lines of a `.txt` file are left out; every line of an
+ALTO or PAGE file is kept, an empty one too, which says that the line was not transcribed.
+"""
+function transcribed_pages(path::AbstractString)
+	transcribed = Dict{String, Vector{String}}()
+	for file in page_files(path; extensions = (".xml", ".txt"))
+		if endswith(lowercase(file), ".xml")
+			page = read_page(file)
+			transcribed[image_stem(page.image)] = [line.text for line in page.lines]
+		else
+			transcribed[image_stem(file)] = filter(line -> !isempty(strip(line)), readlines(file))
+		end
+	end
+	transcribed
+end
+
+"""The name of the image `name` without its folder and its extension, by which a page and its transcription are matched."""
+image_stem(name::AbstractString) = splitext(basename(name))[1]
+
+"""
+	compare_pages(pages, predictions, truth) -> (compared, left_out)
+
+The pages read, `pages` with the `predictions` of their lines, matched by the names of their images to the ground truth
+`truth`, the lines of each page by the name of its image without its extension (as `transcribed_pages` gives them).
+`compared` has, for `write_comparison` and `error_rates`, a `(name, read, truth)` for each page with a ground truth: the
+name of its image and the lines read and transcribed. `left_out` has a `(name, transcribed, lines)` for each page whose
+ground truth leaves some of its lines empty, with the number of lines transcribed and of all its lines: compared with
+all that was read on it, every line not transcribed would count as an error, so the page is left out. A page without a
+ground truth is in neither.
+"""
+function compare_pages(pages, predictions, truth::AbstractDict)
+	compared = Tuple{String, Vector{String}, Vector{String}}[]
+	left_out = Tuple{String, Int, Int}[]
+	for (page, lines_read) in zip(pages, predictions)
+		name = basename(page.image)
+		truth_lines = get(truth, image_stem(page.image), nothing)
+		truth_lines === nothing && continue
+		transcribed = count(line -> !isempty(strip(line)), truth_lines)
+		if transcribed < length(truth_lines)
+			push!(left_out, (name, transcribed, length(truth_lines)))
+		else
+			push!(compared, (name, [prediction.text for prediction in lines_read], collect(String, truth_lines)))
+		end
+	end
+	compared, left_out
+end
+
+"""
+	write_comparison(path, pages; form = :NFD, left_out = [])
 
 Writes to the JSON file at `path` the text read on each page beside its ground truth, for Pollis's Transcription panel:
 `pages`, a vector of `(name, read, truth)`, the page's name and its two texts, each a vector of lines. For each page,
 its `name`, `cer`, `wer` and the `read` and `truth` texts cut into runs, each with its `text` and whether it is the
 `same` in the other text, aligned character by character at the least number of edits (a line break and a space being
 the same); and the `cer` and `wer` of all the pages together. The texts are put in Unicode's normalization form `form`.
+`left_out`, the pages `compare_pages` leaves out, each a `(name, transcribed, lines)`, is written with them, so that
+the panel says which pages were not compared and why.
 """
-function write_comparison(path::AbstractString, pages; form::Symbol = :NFD)
+function write_comparison(path::AbstractString, pages; form::Symbol = :NFD, left_out = Tuple{String, Int, Int}[])
 	entries = Dict{String, Any}[]
 	all_read, all_truth = String[], String[]
 	for (name, read, truth) in pages
@@ -102,6 +156,7 @@ function write_comparison(path::AbstractString, pages; form::Symbol = :NFD)
 		append!(all_read, read); append!(all_truth, truth)
 	end
 	total = error_rates(all_read, all_truth; form)
-	write(path, JSON.json(Dict("pages" => entries, "cer" => total.cer, "wer" => total.wer)))
+	write(path, JSON.json(Dict("pages" => entries, "cer" => total.cer, "wer" => total.wer,
+		"left_out" => [Dict("name" => String(name), "transcribed" => transcribed, "lines" => lines) for (name, transcribed, lines) in left_out])))
 	path
 end
