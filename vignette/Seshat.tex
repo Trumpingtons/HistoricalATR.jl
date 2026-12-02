@@ -412,7 +412,80 @@ for every layer. Two other choices calculate it automatically (\emph{automatic d
 (\texttt{AutoEnzyme()}) and Mooncake (\texttt{AutoMooncake()}), through DifferentiationInterface (\emph{The gradient},
 below).
 
-\nmsub{Right-to-left text: Hebrew, Syriac and Arabic}
+\nmsection{The direction of writing}
+Scripts run in different directions: the Latin, Greek and Cyrillic alphabets in lines from left to right; Hebrew,
+Syriac and Arabic in lines from right to left; Chinese and Japanese, laid out in the traditional way, in columns from
+top to bottom, the first column on the right; Mongolian and Manchu in columns from top to bottom, the first on the
+left. Seshat, as Kraken, needs the direction twice, and takes it in two settings:
+\begin{itemize}
+\item \fn{segment}'s \texttt{text\_direction}, for finding the lines: \texttt{"horizontal-lr"} (the default),
+  \texttt{"horizontal-rl"}, \texttt{"vertical-lr"} or \texttt{"vertical-rl"}, whether the lines run across the page or
+  down it, and whether they and the blocks of text are taken from the left or from the right;
+\item \fn{recognize}'s \texttt{base\_direction}, for putting the characters of each line in reading order:
+  \texttt{:L} (left to right), \texttt{:R} (right to left) or \texttt{nothing}, each line by its first strong
+  character.
+\end{itemize}
+Pollis's Transcription panel sets both with one choice of its Text Directionality step:
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}p{46mm}p{30mm}p{17mm}>{\raggedright\arraybackslash}X@{}}
+\toprule
+\textbf{Choice} & \textbf{\texttt{text\_direction}} & \textbf{\texttt{base\_ direction}} & \textbf{For} \\
+\midrule
+Automatic (by the First Strong Character) & \texttt{"horizontal-lr"} & \texttt{nothing} & A left-to-right script;
+  several scripts, each line in one \\
+Left to Right & \texttt{"horizontal-lr"} & \texttt{:L} & Latin, Greek, Cyrillic \\
+Right to Left & \texttt{"horizontal-rl"} & \texttt{:R} & Hebrew, Syriac, Arabic \\
+Top to Bottom: Columns from the Right & \texttt{"vertical-rl"} & \texttt{nothing} & Chinese, Japanese \\
+Top to Bottom: Columns from the Left & \texttt{"vertical-lr"} & \texttt{nothing} & Mongolian, Manchu \\
+Mirror Writing & \texttt{"horizontal-lr"}, on the page turned over & \texttt{:L} & Leonardo da Vinci's notebooks \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\nmsub{What \texttt{text\_direction} changes}
+The line-finding network draws the same four maps whatever the direction; \texttt{text\_direction} changes only two
+things in what \fn{segment} draws from them, as in Kraken. First, which end a line starts at. The maps of starts
+and ends settle it when the map of starts is higher than that of ends by more than 0.2 at one end, and lower by more
+than 0.2 at the other; otherwise a line across the page (\texttt{horizontal}) starts at its left end, and a line down
+the page (\texttt{vertical}) at its top. Second, the order of the lines and blocks (Kraken's \texttt{polygonal\_reading\_order}): of two lines or
+blocks one above the other, the upper comes first; of two side by side with nothing between them, the left one with
+\texttt{lr} and the right one with \texttt{rl}. So a page in two columns starts with the left-hand one with
+\texttt{"horizontal-lr"} and the right-hand one with \texttt{"horizontal-rl"}, and a page written in columns starts
+with the rightmost column with \texttt{"vertical-rl"} and the leftmost with \texttt{"vertical-lr"}. The lines in a
+block are ordered among themselves, and the block as a whole among the lines outside blocks. \fn{cut\_line} then
+straightens each line along its baseline, so that the baseline runs from left to right, its start first: a column is
+laid on its side, its top on the left, and the reading network reads it as it reads a line across the page.
+
+\nmsub{Strong characters}
+Unicode gives every character a direction class. The letters of a left-to-right script, the Latin, Greek and Cyrillic
+alphabets, and also Chinese characters, Japanese kana and the Mongolian script, are \emph{strong} left to right (class
+L); Hebrew letters are strong right to left (class R), and Arabic, Syriac and Thaana letters are too (class AL).
+Digits, punctuation, spaces and the marks written over or under a letter have no direction of their own: they are
+\emph{weak} or \emph{neutral}, and take the direction of the characters around them. The base direction of a line
+decides where a stretch of text in the other direction goes, and where the weak and neutral characters at its ends go.
+
+\nmsub{Automatic (by the First Strong Character)}
+With \texttt{base\_direction = nothing}, the default of \fn{recognize}, each line gets its own base direction: the
+direction of its first strong character, digits, punctuation and spaces passed over (rules P2 and P3 of the Unicode
+Bidirectional Algorithm), or left to right when it has none. The algorithm is applied to the characters in the order
+the network gives them, from left to right on the page, so the first strong character is the leftmost. A line in the
+Latin alphabet is then left to right and comes out as read; a line wholly in Hebrew is right to left and comes out in
+reading order, from the right. This suits a page in a left-to-right script, and a page in several scripts where each
+line is in one script, a Latin text with whole lines of Hebrew, or a bilingual glossary written line by line. It goes
+wrong on a line that mixes the two directions when its leftmost strong character is not in the script of the line: a
+Hebrew line that ends, on the left, with a word in Latin letters is taken as left to right, and a Latin line that
+starts with a Hebrew word as right to left, and their stretches of text come out in the wrong order.
+
+\nmsub{Left to Right}
+With \texttt{base\_direction = :L}, every line is left to right, whatever its characters, and the lines are found with
+\texttt{"horizontal-lr"}. A line wholly in a left-to-right script comes out as with the automatic choice. The two
+differ on a line in Latin letters that starts with a word in Hebrew, Syriac or Arabic, as when a Christian Hebraist
+quotes the Bible in Hebrew: \texttt{:L} keeps the Latin words in their order and puts only the Hebrew word in its own
+reading order, where the automatic choice would take the whole line as right to left. This is the direction of
+manuscripts and printed books in the Latin, Greek and Cyrillic alphabets, and of the medieval manuscripts CATMuS
+Medieval was trained on.
+
+\nmsub{Right to Left: Hebrew, Syriac and Arabic}
 The network reads a line image from left to right, so it gives the characters of a line in the order they appear on
 the page, the leftmost first (\emph{display order}). Unicode, however, stores a text in the order it is read
 (\emph{logical order}), which for Hebrew starts at the right. Kraken 7.2 converts between the two with its own version
@@ -424,7 +497,7 @@ version rewritten rule by rule, and its tables of Unicode 17.0.0 (the module \te
 puts each line read in reading order, each character keeping its columns and confidence, and \fn{fine\_tune} puts each
 transcription in display order before training on it, both with \texttt{reorder = true}, the default, and
 \texttt{base\_direction}: \texttt{:L}, \texttt{:R} or \texttt{nothing} (ketos's \texttt{auto}, the direction of the
-first letter with a clear direction). As in Kraken, validation compares the text the network reads with the
+first strong character). As in Kraken, validation compares the text the network reads with the
 transcriptions in display order. A line written only from left to right is the same in both orders, except that the
 algorithm leaves out invisible formatting characters (class BN), such as a soft hyphen or a zero-width joiner, as
 Kraken's does. The rewritten version was not checked against Kraken's on right-to-left lines. \fn{segment} takes
@@ -443,13 +516,31 @@ alphabet, its letters clearly left to right, is placed one level up as digits ar
 alef for 1 and bet for 2, are Hebrew letters and follow the right-to-left order of the line.
 
 The base direction matters at the ends of a line. The algorithm is applied to the characters in display order, so with
-\texttt{base\_direction = nothing} (ketos's \texttt{auto}) the first letter with a clear direction is the leftmost on the
+\texttt{base\_direction = nothing} (ketos's \texttt{auto}) the first strong character is the leftmost on the
 page, which on a line of Hebrew is where the line ends. A Hebrew line that ends with a word or an abbreviation in the
 Latin alphabet is then taken as written from left to right, and its text comes out in the wrong order.
 \texttt{base\_direction = :R} gives every line of a Hebrew, Syriac or Arabic manuscript the direction right to left,
 whatever its characters, as Kraken's documentation advises: the direction of the training data.
 
-\nmsub{Mirror writing: Leonardo da Vinci's notebooks}
+\nmsub{Top to Bottom: Columns from the Right}
+With \texttt{text\_direction = "vertical-rl"}, the lines are columns: where the maps do not settle it, a column starts
+at its top; of two columns side by side, the right one comes first; of two one above the other, as on a page written
+in two bands, the upper one. Each column is laid on its side and read like a line, and its characters are put in order
+with \texttt{base\_direction = nothing}: Chinese characters and Japanese kana are strong left to right, so the text of
+a column keeps the order it was read in, from top to bottom. This is the traditional layout of Chinese and Japanese
+books and documents, and of Korean ones written in columns. CATMuS Medieval does not know these scripts: a reading
+model trained on lines of them is needed (\emph{Models of other kinds}, below). Whether the default line-finding model
+finds whole columns on such a page, and not rows of characters, is best seen on the lines it draws before reading;
+a line-finding model trained on pages written in columns can be loaded instead. Small characters set beside a column,
+such as Japanese \emph{furigana}, may be found as columns of their own.
+
+\nmsub{Top to Bottom: Columns from the Left}
+With \texttt{text\_direction = "vertical-lr"}, the same, the columns taken from the left: the layout of the
+traditional Mongolian script, and of Manchu, written in an alphabet taken from it. The Mongolian script is strong left
+to right, so the text of a column, read from top to bottom, keeps its order with \texttt{base\_direction = nothing}.
+Here too, a reading model trained on the script is needed.
+
+\nmsub{Mirror Writing: Leonardo da Vinci's notebooks}
 Leonardo da Vinci wrote most of his notebooks in mirror writing: each line runs from right to left, and each letter is
 drawn backwards, so the page reads normally only in a mirror. \texttt{base\_direction = :R} is not enough for such a
 page, because it changes only the order of the letters, not their shape, and a reading model trained on ordinary hands
@@ -467,11 +558,12 @@ write_alto("folio_12r.alto.xml", s)
 predictions = recognize(model, read_page("folio_12r.alto.xml"); base_direction = :L)
 \end{verbatim}
 }
-\noindent Pollis's Transcription panel does this for every page of a document with the choice \emph{Mirror Writing
-(Leonardo da Vinci)} of its Text Directionality step. Turning the page makes the letters face the right way, but the
+\noindent Pollis's Transcription panel does this for every page of a document with the choice \emph{Mirror Writing}
+of its Text Directionality step, turning a page again only when it is new or has changed since it was last turned. Turning the page makes the letters face the right way, but the
 hand is still the writer's own: a model trained on other manuscripts, such as CATMuS Medieval, may read a personal hand
 poorly, and training it further on a few transcribed pages of the same notebooks usually helps. Drawings and notes in
-the margins, frequent in notebooks, can be taken for lines of text, and their order may not follow the writer's.
+the margins, frequent in notebooks, can be taken for lines of text, and their order may not follow the writer's. A line written
+the ordinary way on the same page, as Leonardo did when he wrote for others, is backwards on the turned page.
 
 \nmsection{Beyond Kraken: words in red ink, and crossed out in red}
 Medieval scribes often wrote some words in red ink (\emph{rubrication}): a running title, the start of a section, or
