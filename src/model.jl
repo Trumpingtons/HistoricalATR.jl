@@ -202,6 +202,9 @@ function load_model(path::AbstractString)
 	labels = fill("", maximum(maximum, values(codec)) + 1)
 	for (code, label) in codec
 		length(label) == 1 || error("The codec of $(path) maps a text to several labels, which Seshat does not decode.")
+		# Two characters on one output could not be told apart: refused, as Kraken refuses such a codec
+		isempty(labels[label[1] + 1]) || error("The codec of $(path) gives output $(label[1]) to two characters, ",
+			repr(labels[label[1] + 1]), " and ", repr(code), ": the file is damaged or badly made.")
 		labels[label[1] + 1] = code
 	end
 	height, _, channels = input_shape(vgsl, path)

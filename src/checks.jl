@@ -27,9 +27,11 @@ before it is used:
   each layer's block of the specification (`expected`) and of the model (`found`), what it computes, the shapes of its
   weights in each, and whether they `match`, of the same kind, computing the same and with weights of the same shapes;
   the input's height and channels first. `architecture_matches` is whether every layer matches.
-- for a recognition model, `labels`, the number of labels of its alphabet without the blank, `outputs`, the units of its
-  output layer, and `alphabet_matches`, whether the labels and the blank are as many as the units; for a segmentation
-  model, `classes`, the channels its kinds of object are mapped to, `outputs`, the maps of its output, and
+- for a recognition model, `labels`, the number of characters of its alphabet, `outputs`, the units of its output
+  layer, and `alphabet_matches`, whether each unit has one character and one only, the first, unit 0, being the blank:
+  `blank_free`, whether no character is given unit 0, `unlabelled`, the units from 1 with no character, and `beyond`,
+  the units the alphabet names beyond the last of the output layer ([`load_model`](@ref) refuses two characters given
+  one unit); for a segmentation model, `classes`, the channels its kinds of object are mapped to, `outputs`, the maps of its output, and
   `classes_match`, whether those channels are 0 to `outputs - 1`, each once.
 - `normalization`: the Unicode normalization form of its alphabet (`:NFD`, `:NFC`...), or `nothing`.
 - `coverage`, with `text` given, for a recognition model: the characters of `text` counted in that form (NFD when the
@@ -39,9 +41,9 @@ before it is used:
 - `source`: the file its weights were loaded from, as given, which may be another than that of the architecture
   checked against, as a model fine-tuned from it with [`fine_tune`](@ref) is; or `nothing`.
 - `same_file`: whether the weights and the architecture come from one file, `source` the file `architecture` that
-  `vgsl` was read from and `vgsl` that file's own: the checks of the weights against the architecture, and of the
-  alphabet or the kinds of object against the output, then hold by construction, and [`show_checks`](@ref) says so in
-  their place.
+  `vgsl` was read from and `vgsl` that file's own: the checks of the weights against the architecture then hold by
+  construction, and [`show_checks`](@ref) says so in their place; the alphabet or the kinds of object against the
+  output, both read from the file of the weights, are checked all the same.
 - `expected_layers` and `expected_input`: the layers of the network of `vgsl`, built without weights, as
   [`write_vgsl_summary`](@ref) describes them, and its input, for a drawing of the two networks side by side.
 
@@ -97,8 +99,14 @@ function check_model(model::Union{LineRecognizer, BaselineSegmenter}, vgsl::Abst
 		channels_mapped = sort!([channel for group in values(model.class_mapping) for channel in values(group)])
 		return (; common..., task = "segmentation", classes = length(channels_mapped), classes_match = channels_mapped == collect(0:outputs - 1))
 	end
-	labels = count(!isempty, model.codec)
-	(; common..., task = "recognition", labels = labels, alphabet_matches = labels + 1 == outputs)
+	# One character for each unit of the output layer but the blank's: unit 0 left to the blank, every other unit given
+	# a character, and none named beyond the last
+	codec = model.codec
+	blank_free = isempty(codec[1])
+	unlabelled = [unit for unit in 1:outputs - 1 if unit + 1 > length(codec) || isempty(codec[unit + 1])]
+	beyond = [unit for unit in outputs:length(codec) - 1 if !isempty(codec[unit + 1])]
+	(; common..., task = "recognition", labels = count(!isempty, codec), alphabet_matches = blank_free && isempty(unlabelled) && isempty(beyond),
+		blank_free = blank_free, unlabelled = unlabelled, beyond = beyond)
 end
 
 # The entries of a model's metadata worth reading, those it has, as pairs of a key and a value: for a recognition model
@@ -131,15 +139,17 @@ end
 	show_checks([io,] checks)
 
 Print the checks of [`check_model`](@ref): the file the weights were loaded from; whether the weights match the
-architecture, the layers that do not, and the alphabet or the kinds of object against the output layer, or, when the
-weights and the architecture come from the same file, that there is nothing to check; the characters of the text the
-alphabet covers and those it lacks; and the entries of the metadata.
+architecture and the layers that do not, or, when the weights and the architecture come from the same file, that
+there is nothing to check of the one against the other; the alphabet or the kinds of object against the output layer,
+a check of the file of the weights alone; the characters of the text the alphabet covers and those it lacks; and the
+entries of the metadata.
 """
 function show_checks(io::IO, checks)
 	mark(ok) = ok ? "✓" : "✗"
 	checks.source === nothing || println(io, "  Parameter weights from ", checks.source)
 	if checks.same_file
-		println(io, "  The architecture and the weights come from the same file: nothing to check.")
+		println(io, "  The architecture and the weights come from the same file: nothing to check of the one against the other.")
+		show_output(io, checks)
 		show_coverage(io, checks)
 		show_metadata(io, checks)
 		return nothing
@@ -152,13 +162,7 @@ function show_checks(io::IO, checks)
 			", model ", isempty(layer.found) ? "none" : layer.found, layer.expected_weights == layer.found_weights ? "" :
 			"; weights $(join(join.(layer.expected_weights, "×"), ", ")) against $(join(join.(layer.found_weights, "×"), ", "))")
 	end
-	if checks.task == "recognition"
-		println(io, mark(checks.alphabet_matches), " Alphabet: ", checks.labels, " labels and the blank ", checks.alphabet_matches ? "match" : "do not match",
-			" the ", checks.outputs, " units of the output layer")
-	else
-		println(io, mark(checks.classes_match), " Kinds of object: ", checks.classes, " channels ", checks.classes_match ? "match" : "do not match",
-			" the ", checks.outputs, " maps of the output")
-	end
+	show_output(io, checks)
 	show_coverage(io, checks)
 	show_metadata(io, checks)
 	nothing
@@ -200,6 +204,22 @@ function check_metadata_text(key::AbstractString, value)
 end
 show_checks(checks) = show_checks(stdout, checks)
 
+# The alphabet or the kinds of object against the output layer, both read from the file of the weights
+function show_output(io::IO, checks)
+	mark(ok) = ok ? "✓" : "✗"
+	if checks.task == "recognition"
+		println(io, mark(checks.alphabet_matches), " Alphabet: ", checks.alphabet_matches ?
+			"one character for each of the $(checks.outputs - 1) units of the output layer, and the blank" :
+			"$(checks.labels) characters for the $(checks.outputs - 1) units of the output layer besides the blank's")
+		checks.blank_free || println(io, "    Unit 0, the blank's, is given a character")
+		isempty(checks.unlabelled) || println(io, "    Units with no character: ", join(checks.unlabelled, ", "))
+		isempty(checks.beyond) || println(io, "    Units named beyond the last of the output layer: ", join(checks.beyond, ", "))
+	else
+		println(io, mark(checks.classes_match), " Kinds of object: ", checks.classes, " channels ", checks.classes_match ? "match" : "do not match",
+			" the ", checks.outputs, " maps of the output")
+	end
+end
+
 # The checks as write_model_summary writes them, for a reader that does not run Julia
 function checks_summary(checks)
 	layers = [Dict{String, Any}("index" => layer.index, "layer" => layer.layer, "expected" => layer.expected, "found" => layer.found,
@@ -213,6 +233,9 @@ function checks_summary(checks)
 	if checks.task == "recognition"
 		summary["labels"] = checks.labels
 		summary["alphabet_matches"] = checks.alphabet_matches
+		summary["blank_free"] = checks.blank_free
+		summary["unlabelled"] = checks.unlabelled
+		summary["beyond"] = checks.beyond
 	else
 		summary["classes"] = checks.classes
 		summary["classes_match"] = checks.classes_match
