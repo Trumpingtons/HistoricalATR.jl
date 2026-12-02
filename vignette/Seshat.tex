@@ -48,67 +48,77 @@
 
 \nmhead{Automated Text Recognition}
   {Seshat: reading historical manuscripts and printed books in Julia}
-  {Kraken's segmentation, recognition and fine-tuning, with its models, without Python}
+  {Finding the lines of a page, reading them, and training the reading model further, with Kraken's models, without Python}
 
 \factsheet
-  {To find the text lines of a page of a manuscript or an early printed book, read them with a trained model, and
-   train that model further on a few transcribed pages of a manuscript or a book of one's own, giving the lines and the
-   text Kraken gives.}
-  {Kraken's default segmentation model, which finds baselines and text regions. CATMuS Medieval 1.6.2, a Kraken
-   recognition model of Old and Middle French, Latin, Spanish, Italian and other languages; CATMuS-Print, a Kraken
-   model of printed books from the 16th to the 21st century; or any Kraken recognition model saved as a Core ML file
-   (\texttt{.mlmodel}) or in safetensors (\texttt{.safetensors}), Kraken 7.2's default.}
-  {\package{Seshat}{https://github.com/Trumpingtons/Seshat.jl}, MIT. It computes the networks with
-   NNlib.jl, their gradient by a backward pass written by hand (or with Enzyme.jl) and the steps of training with
-   Optimisers.jl, reads page files with
-   EzXML.jl and images with FileIO.jl, and draws outlines with LibGEOS.jl.}
-  {Recognition against Kraken 7.2 on the 7,059 lines of the ICDAR 2026 test set: the same text on every line.
-   Segmentation on its 91 pages: the same 6,924 lines, with the same baselines, outlines, regions and reading order,
-   to the pixel. Training against PyTorch: the gradient of every weight within a few millionths of its largest value,
-   and two steps of AdamW within 0.00015 of the largest change. A fine-tuned model saved by Seshat is read by
-   Kraken, its probabilities within 0.0000016 of Seshat's.}
+  {To find the lines of text on a photographed page of a manuscript or an early printed book, read them with a trained
+   model, and train that model further on a few transcribed pages of your own, giving the same lines and the same
+   text as Kraken.}
+  {Kraken's default line-finding (segmentation) model, which finds the lines and the blocks of text. Three reading
+   (recognition) models: CATMuS Medieval 1.6.2, for Old and Middle French, Latin, Spanish, Italian and other languages;
+   CATMuS-Print, for printed books from the 16th to the 21st century; or any Kraken reading model saved as a Core ML
+   file (\texttt{.mlmodel}) or as safetensors (\texttt{.safetensors}), Kraken 7.2's default.}
+  {\package{Seshat}{https://github.com/Trumpingtons/Seshat.jl}, MIT. It runs the networks with NNlib.jl, works out
+   how to change their weights with a backward pass written by hand (or with Enzyme.jl), changes them with
+   Optimisers.jl, reads page files with EzXML.jl and images with FileIO.jl, and draws outlines with LibGEOS.jl.}
+  {Reading, against Kraken 7.2, the 7,059 lines of the ICDAR 2026 test pages: the same text on every line. Finding the
+   lines of its 91 pages: the same 6,924 lines, with the same baselines, outlines, blocks and reading order, to the
+   pixel. Training, against PyTorch: the gradient of every weight within a few millionths of its largest value, and two
+   steps of AdamW within 0.00015 of the largest change. Kraken reads a model trained further and saved by Seshat, its
+   probabilities within 0.0000016 of Seshat's.}
 
 \noindent\emph{Seshat, the ancient Egyptian goddess of writing and record-keeping, was the Mistress of Scribes and
 the Lady of the House of Books.}
 
 \nmsection{The models}
-Kraken is an engine of automatic text recognition for historical documents (\nmcite{kiessling2019}{Kiessling, 2019};
-\nmcite{kiessling2025}{Kiessling, 2025}). Its segmenter, of \nmcite{kiessling2020}{Kiessling (2020)}, labels each
-pixel of a page and traces the baselines and regions from the labels, with a default model, its file \texttt{blla.mlmodel}, named
-after the code that runs it, \texttt{blla.py}, Kraken's baseline layout analysis. Its recognition
-models read a line image as a sequence of columns with convolutions and bidirectional LSTM layers
-(\nmcite{hochreiter1997}{Hochreiter and Schmidhuber, 1997}), trained with the loss of connectionist temporal
-classification (CTC, \nmcite{graves2006}{Graves, Fernández, Gomez and Schmidhuber, 2006}). CATMuS Medieval, of
-\nmcite{pinche2026}{Pinche et al. (2026)}, is one of them, trained on the CATMuS Medieval corpus
-(\nmcite{clerice2024}{Clérice et al., 2024}): its transcriptions are graphematic, abbreviations kept as
-written and each diacritic a character of its own (NFD). Seshat reads both models from the files in which
-Kraken saves them, Core ML or safetensors, and does with them what Kraken 7.2 does. Neither is bundled with the package: Kraken's default segmentation model, published
-with Kraken under the Apache 2.0 licence, is downloaded from Kraken's repository as Kraken 7.2 ships it, and CATMuS
-Medieval, under the Creative Commons Attribution 4.0 licence, from Zenodo, each checked by its SHA-256 checksum, and
-both keep their licences.
+\textbf{What the package does.} Reading a manuscript by computer takes two steps. First, a \emph{line-finding model}
+(a segmentation model) looks at the photograph of a page and finds each line of text: the line its letters sit on (its
+\emph{baseline}) and the shape around it (its \emph{outline}). Then a \emph{reading model} (a recognition model) looks
+at each line, one at a time, and writes out its letters. Both models are neural networks: a series of layers, each
+transforming the image a little, whose numbers (the \emph{weights}) were learnt from thousands of pages transcribed by
+hand.
+
+\textbf{Where the models come from.} Kraken is a free program for reading historical documents, written in Python
+(\nmcite{kiessling2019}{Kiessling, 2019}; \nmcite{kiessling2025}{Kiessling, 2025}). Its line-finding model, of
+\nmcite{kiessling2020}{Kiessling (2020)}, decides for each pixel of a page whether it lies on a line, and traces the
+baselines and blocks of text from that. Its file, \texttt{blla.mlmodel}, is named after Kraken's ``baseline layout
+analysis''. Kraken's reading models look at a line image as a row of narrow columns, through convolutions (filters that
+pick out pen strokes) and LSTM layers (which read the columns in order, remembering what came before;
+\nmcite{hochreiter1997}{Hochreiter and Schmidhuber, 1997}). They are trained with CTC, a method that learns to read a
+line without being told where each letter lies in it (\nmcite{graves2006}{Graves, Fernández, Gomez and Schmidhuber,
+2006}). CATMuS Medieval, of \nmcite{pinche2026}{Pinche et al. (2026)}, is one of them, trained on the CATMuS Medieval
+collection of transcribed pages (\nmcite{clerice2024}{Clérice et al., 2024}). Its transcriptions copy the page as
+written: short forms (abbreviations) are kept as the scribe wrote them, and each accent or mark is a character of its
+own (NFD).
+
+Seshat reads both models from the files in which Kraken saves them, Core ML or safetensors, and does with them exactly
+what Kraken 7.2 does. Neither model is bundled with the package. Kraken's default line-finding model, published with
+Kraken under the Apache 2.0 licence, is downloaded from Kraken's repository as Kraken 7.2 ships it, and CATMuS Medieval,
+under the Creative Commons Attribution 4.0 licence, from Zenodo. Each download is checked against its SHA-256 checksum
+(a fingerprint of the file), and both keep their licences.
 
 \nmsection{From a page image to its text}
 \begin{valuetable}{@{}P{25mm} P{40mm} L@{}}
-Step & Function & What it computes \\ \midrule
-Architecture & \fn{model\_specification}, \fn{model\_path} & A model's layers read from its file without building its network: its task, its VGSL specification, each layer with what it computes and whether Seshat computes it, and its alphabet or the kinds of object it finds; and the file of a published model, downloaded once \\
-Models & \fn{load\_segmenter}, \fn{load\_model} & The two models, downloaded once, Kraken's default segmentation model (\fn{:kraken\_default}) from Kraken's repository (5 MB) and CATMuS Medieval (\fn{:catmus\_medieval}) from Zenodo (16 MB), each checked by its SHA-256 checksum; \fn{load\_model} with a path reads any Kraken recognition model, from a Core ML or safetensors file \\
-Lines & \fn{segment}, \fn{write\_alto}, \fn{write\_page\_xml} & The text lines and regions of a page image, each line with its baseline and outline, in reading order, written to an ALTO or PAGE file as Kraken writes it \\
-Page file & \fn{read\_page}, \fn{read\_image}, \fn{page\_files} & The image and text lines of an ALTO or PAGE file, each with its baseline, outline and transcription, as Kraken's \texttt{XMLPage} reads them (the image also found in the folder above), and the pages of a document, a file or the files of a folder in the order of their names, digits taken as numbers \\
-Line image & \fn{cut\_line}, \fn{prepare\_line} & Each line cut out along its outline, straightened along its baseline, in grey, scaled to the model's height and padded, as the network's input \\
-Text & \fn{probabilities}, \fn{decode}, \fn{recognize}, \fn{write\_predictions} & The network's probability of each label at each column, the greedy CTC decoding, the text of every line of a page, read on Julia's threads, and a JSON file of the lines and the text read \\
-Ink & \fn{word\_colours}, \fn{ink\_colour}, \fn{ink\_colours}, \fn{cut\_columns}, \fn{write\_texts}, \fn{write\_tex} & The colour of the ink of each word of a line, red, black or struck through in red, measured on the line image in colour, while the line is read or afterwards for a whole page, the columns of the line image under steps of the network, and the text read written word by word into the page's ALTO or PAGE file, with the styles of red and struck words, or into a LaTeX file \\
-Evaluation & \fn{error\_rates}, \fn{write\_comparison} & The character and word error rates of a text read against its ground truth, and a JSON file of each page's text read beside its ground truth, aligned character by character, what differs marked \\
-Ground truth & \fn{align\_text}, \fn{write\_texts} & A transcription of a page without its line breaks, such as an edition's or a keyboarded text, cut into the page's lines by aligning it with a model's readings, and the lines' texts written into the page's ALTO or PAGE file \\
-Loss & \fn{ctc\_loss}, \fn{ctc\_gradient} & The CTC loss of Kraken's training on a batch of prepared lines and their transcriptions, and its gradient with respect to every weight of the network \\
-Training & \fn{fine\_tune}, \fn{save\_model} & The model trained further on transcribed pages, as \texttt{ketos train -i} trains it, with a report of its epochs, and saved as a Kraken model file, safetensors or Core ML \\
-Description & \fn{write\_model\_summary} & A JSON description of a recognition or segmentation model for a reader that does not run Julia: its layers, each with what it computes, its weights and the shape of its output, and its alphabet or the kinds of object it finds \\
+Step & Function & What it does \\ \midrule
+Design & \fn{model\_specification}, \fn{model\_path} & What a model is made of, read from its file without building it: what it does, its VGSL code (a short code for its layers), each layer with what it does and whether Seshat can run it, and its alphabet or the kinds of object it finds; and the file of a published model, downloaded once \\
+Models & \fn{load\_segmenter}, \fn{load\_model} & The two models, downloaded once and checked against their SHA-256 checksums: Kraken's default line-finding model (\fn{:default\_segmentation}) from Kraken's repository (5 MB), and CATMuS Medieval (\fn{:catmus\_medieval}) from Zenodo (16 MB). \fn{load\_model} with a path reads any Kraken reading model, from a Core ML or safetensors file \\
+Lines & \fn{segment}, \fn{write\_alto}, \fn{write\_page\_xml} & The lines and blocks of text of a page image, each line with its baseline and outline, in reading order, saved as an ALTO or PAGE file as Kraken saves it \\
+Page file & \fn{read\_page}, \fn{read\_image}, \fn{page\_files} & The image and lines of an ALTO or PAGE file, each line with its baseline, outline and transcription, read as Kraken reads them (the image is also looked for in the folder above); and the pages of a document, a single file or the files of a folder in the order of their names, numbers in names taken as numbers \\
+Line image & \fn{cut\_line}, \fn{prepare\_line} & Each line cut out along its outline, straightened along its baseline, made grey, scaled to the model's height and padded, ready for the network \\
+Text & \fn{probabilities}, \fn{decode}, \fn{recognize}, \fn{write\_predictions} & How likely each character is at each column of the line; the text, taking the most likely character at each column (greedy CTC decoding); the text of every line of a page, read on several processor cores; and a JSON file of the lines and the text read \\
+Ink & \fn{word\_colours}, \fn{ink\_colour}, \fn{ink\_colours}, \fn{cut\_columns}, \fn{write\_texts}, \fn{write\_tex} & The colour of the ink of each word, red, black or black crossed out in red, measured on the colour image of the line, while the line is read or afterwards for a whole page; the columns of the line image where the network read each letter; and the text read written word by word into the page's ALTO or PAGE file, with red and crossed-out words marked, or into a LaTeX file \\
+Measuring & \fn{error\_rates}, \fn{write\_comparison} & The share of characters and of words read wrongly, against a transcription made by hand (the \emph{ground truth}); and a JSON file of each page's text read beside its ground truth, lined up letter by letter, with what differs marked \\
+Ground truth & \fn{align\_text}, \fn{write\_texts} & A transcription of a page without its line breaks, such as an edition or a typed text, cut into the page's lines by lining it up with a model's reading; and the texts of the lines written into the page's ALTO or PAGE file \\
+Loss & \fn{ctc\_loss}, \fn{ctc\_gradient} & The measure of mistakes that Kraken's training uses (the CTC loss) on a batch of lines and their transcriptions, and which way each weight of the network should change to make it smaller (its gradient) \\
+Training & \fn{fine\_tune}, \fn{save\_model} & The model trained further on transcribed pages, as Kraken's \texttt{ketos train -i} trains it, with a report of each pass through the lines, and saved as a Kraken model file, safetensors or Core ML \\
+Description & \fn{write\_model\_summary} & A JSON description of a reading or line-finding model, for programs that do not run Julia: its layers, each with what it does, its number of weights and the size of what it passes on, its alphabet or the kinds of object it finds, and the information stored with its weights \\
 \end{valuetable}
 
 \nmsub{Use}
 Seshat is installed from its repository, with \texttt{Pkg.add(url =
-"https://github.com/Trumpingtons/Seshat.jl")}. Julia started with \texttt{-t auto} reads the lines and trains on
-every core. A page with an ALTO or PAGE file is read from it, \texttt{recognize(model, read\_page("folio\_12r.xml"))};
-a page image alone is segmented first:
+"https://github.com/Trumpingtons/Seshat.jl")}. Started with \texttt{julia -t auto}, Julia uses every processor core to
+read the lines and to train. A page that already has an ALTO or PAGE file with its lines is read from it,
+\texttt{recognize(model, read\_page("folio\_12r.xml"))}; a page image alone has its lines found first:
 {\small\begin{verbatim}
 using Seshat
 
@@ -128,8 +138,8 @@ tuned, report = fine_tune(model, pages; validation = ["folio_2v.xml"],
 save_model("my_model.mlmodel", tuned)
 \end{verbatim}
 }
-A document of several pages is a folder of page images or of their ALTO or PAGE files. \fn{page\_files} lists them in
-the order of their names, folio 2r before folio 10r, and \fn{read\_page} finds each page's image beside its file or in
+A document of several pages is a folder of page images, or of their ALTO or PAGE files. \fn{page\_files} lists them in
+the order of their names, folio 2r before folio 10r, and \fn{read\_page} finds each page's image next to its file or in
 the folder above, as when the ground truth is kept in a folder of its own:
 {\small\begin{verbatim}
 for file in page_files("ms758/ground_truth"; extensions = (".xml",))
@@ -139,291 +149,364 @@ end
 \end{verbatim}
 }
 
-\nmsection{The segmenter}
-Kraken's default segmentation model reads the page in colour, scaled to 1,800 pixels high. Its network has five convolutions, the first two of
-stride 2, each followed by a group normalisation of 32 groups; bidirectional LSTM layers of 32 units along the width
-and then the height; a convolution of 1 by 1; LSTM layers along the height and then the width; and four output maps
-through a sigmoid: the starts of the lines, their ends, their baselines and the text regions. The maps are scaled
-back to the page, and \fn{segment} draws from them what Kraken's \texttt{blla.segment} draws.
+\nmsection{Finding the lines}
+Kraken's default line-finding model looks at the page in colour, scaled to 1,800 pixels high. Its network has three
+groups of layers:
 \begin{itemize}
-\item \textbf{Baselines.} The baseline map through Sato's ridge filter, thresholded at 0.17, thinned to a skeleton,
-  the skeleton's end points joined by paths of least cost along it, each path simplified, extended to the end of its
-  blob, and turned by the maps of starts and ends to run from the start of the line to its end.
-\item \textbf{Regions.} The blobs of the region map above 0.5, traced, joined where they overlap and simplified.
-\item \textbf{Outlines.} Around each baseline, the area the line may take, bounded by the page and by the other lines
-  and regions; then on each side the seam of least image features through that area.
-\item \textbf{Reading order.} Kraken's order of the lines and regions, in one of its four text directions.
-\item \textbf{Files.} \fn{write\_alto} and \fn{write\_page\_xml} lay the lines and regions out as Kraken's
-  serializers do, which eScriptorium and Transkribus open.
-\item \textbf{Arithmetic.} Each step computes as the libraries Kraken calls compute, as they are compiled for Apple
-  silicon: NumPy, SciPy, scikit-image, Pillow, Shapely with GEOS 3.13.1, which LibGEOS.jl calls, and PyTorch. One of
-  the model's group normalisations follows an LSTM along the height, where PyTorch sums in an order that depends on the
-  number of its threads, so \fn{segment} takes that number (\texttt{torch\_threads}, 1 by default, as
-  \texttt{kraken -{}-threads 1}).
+\item five convolutions, filters that pick out small patterns such as pen strokes, the first two also halving the size
+  of the image, each followed by a normalisation that keeps the numbers in a steady range (a \emph{group
+  normalisation} of 32 groups);
+\item LSTM layers, which read the image as a sequence and remember what they saw, so that each point is seen in the
+  context of its row and column: 32 units in each direction along the width and then the height, a convolution of 1 by
+  1, and LSTM layers along the height and then the width;
+\item a last layer that gives four \emph{maps} of the page, each saying, for every point, how likely it is (between 0
+  and 1, through a sigmoid) to be the start of a line, the end of a line, a baseline, or part of a block of text.
+\end{itemize}
+The maps are scaled back to the size of the page, and \fn{segment} draws from them what Kraken's \texttt{blla.segment}
+draws:
+\begin{itemize}
+\item \textbf{Baselines.} The baseline map is sharpened (with Sato's ridge filter), the points above 0.17 are kept and
+  thinned down to lines one pixel wide, and these are joined from end to end along the easiest path. Each path is
+  simplified, extended to the end of its patch, and turned, with the help of the maps of starts and ends, so that it
+  runs from the start of the line to its end.
+\item \textbf{Blocks of text.} The patches of the block map above 0.5 are traced, joined where they overlap, and
+  simplified.
+\item \textbf{Outlines.} Around each baseline, the room the line may take up, bounded by the edge of the page and by the
+  other lines and blocks; then, above and below, the cut through that room that crosses the least ink.
+\item \textbf{Reading order.} Kraken's order of the lines and blocks, in one of its four directions of writing.
+\item \textbf{Files.} \fn{write\_alto} and \fn{write\_page\_xml} lay out the lines and blocks as Kraken does, in files
+  that eScriptorium and Transkribus open.
+\item \textbf{Arithmetic.} Each step calculates as the libraries Kraken calls do, as they are built for Apple's
+  processors: NumPy, SciPy, scikit-image, Pillow, Shapely with GEOS 3.13.1 (which LibGEOS.jl calls), and PyTorch. One
+  detail: one of the model's normalisations comes after an LSTM along the height, where PyTorch adds numbers in an order
+  that depends on how many processor cores (\emph{threads}) it uses. The last digits change with that order, so
+  \fn{segment} takes the number of threads to copy (\texttt{torch\_threads}, 1 by default, as \texttt{kraken -{}-threads
+  1}).
 \end{itemize}
 
 \nmsub{What is Kraken's and what is Julia's}
-Kraken's default segmentation model comes from Kraken; everything that runs it in Seshat is Julia, apart from one library of geometry and the
-general libraries that read images and files.
+The default line-finding model comes from Kraken; everything that runs it in Seshat is written in Julia, apart from one
+geometry library and the general libraries that read images and files.
 \begin{itemize}
-\item \textbf{The model.} Kraken's default segmentation model is a trained neural network. Its file, \texttt{blla.mlmodel} (5 MB), holds the network's
-  weights and the description of its layers in Kraken's VGSL notation, in Apple's Core ML format: it is data, not a
-  program, and is written in no programming language. It was trained with Kraken, on PyTorch, in Python, and Kraken
-  publishes it under the Apache 2.0 licence in its repository on GitHub. \fn{load\_segmenter(:kraken\_default)} downloads the file
-  of Kraken's release 7.2 the first time, checks it against its SHA-256 checksum and keeps it in the package's scratch
-  space in the Julia depot; the Core ML file is read by the package's own reader of the protobuf format, and a
-  segmentation model saved as safetensors is read as well.
-\item \textbf{Running the network.} From the page image to the network's four maps, every step is computed in Julia.
-  The page is scaled to 1,800 pixels high by Pillow's Lanczos filter, ported to Julia (\texttt{pillow.jl}). The
-  convolutions and max pooling are NNlib.jl's; the group normalisations and the bidirectional LSTM layers are written
-  in the package (\texttt{network.jl}), each LSTM's recurrent product by hand. The outputs are scaled back to the page
-  as PyTorch's nearest interpolation scales them and put through a sigmoid (\texttt{segmenter.jl}). Neither Python nor
-  PyTorch is needed or called.
+\item \textbf{The model.} A trained neural network. Its file, \texttt{blla.mlmodel} (5 MB), holds the network's weights
+  and the description of its layers in Kraken's VGSL code, in Apple's Core ML format. It is data, not a program, and is
+  written in no programming language. It was trained with Kraken, on PyTorch, in Python, and Kraken publishes it under
+  the Apache 2.0 licence in its repository on GitHub. \fn{load\_segmenter(:default\_segmentation)} downloads the file
+  of Kraken's release 7.2 the first time, checks it against its SHA-256 checksum and keeps it in the package's own
+  storage folder in the Julia depot. Seshat reads the Core ML file with its own reader of the underlying format
+  (protobuf); it can also read a line-finding model saved as safetensors.
+\item \textbf{Running the network.} Every step from the page image to the four maps is calculated in Julia. The page is
+  scaled to 1,800 pixels high with the same resizing filter as the Python library Pillow (its Lanczos filter),
+  rewritten in Julia (\texttt{pillow.jl}). The convolutions and the max pooling (keeping the largest value in each small
+  square) come from NNlib.jl. The normalisations and the LSTM layers are written in the package (\texttt{network.jl}),
+  the step of each LSTM from one point to the next by hand. The maps are scaled back to the page as PyTorch scales them
+  (nearest neighbour) and put through a sigmoid (\texttt{segmenter.jl}). Neither Python nor PyTorch is needed or called.
 \item \textbf{From the maps to the lines.} In Kraken this is Python code (\texttt{kraken/lib/segmentation.py} and
-  \texttt{kraken/lib/vgsl/spred.py}) that relies on NumPy, on SciPy's image filters, on scikit-image's ridge filter,
-  skeletons, paths of least cost and drawing, on Pillow and on Shapely. In Seshat it is ported to Julia:
-  \texttt{baselines.jl} (Kraken's \texttt{vectorize\_lines}), \texttt{outlines.jl}
-  (\texttt{calculate\_polygonal\_environment}), \texttt{regions.jl} (\texttt{vectorize\_regions}, the reading order
-  and the sequence of \texttt{blla.segment}) and \texttt{filters.jl} (the filters of SciPy and scikit-image, computed as
-  their C code computes them). \fn{segment} calls them in Kraken's order.
-\item \textbf{What is not Julia.} The geometry of the outlines and regions, its unions, buffers, offset curves,
-  intersections and STR tree, goes through LibGEOS.jl to GEOS, a library written in C++, the same library that
-  Kraken's Shapely calls. Its results depend on its version: with GEOS 3.13.1, the version Shapely 2.1 is built with,
-  the outlines and regions are Kraken's to the pixel; Seshat takes the GEOS of the Julia environment it is
-  installed in (see \emph{What the check does not cover}). As in Kraken, a few general libraries below the package are
-  written in C: the page images are decoded by libjpeg-turbo and libpng (through ImageIO.jl), ALTO and PAGE files are
-  read by libxml2 (through EzXML.jl), and the larger matrix products, those of the convolutions and of the LSTM layers'
-  inputs, go to OpenBLAS, Julia's library of linear algebra, as Kraken's images go through Pillow's C code and its
-  products through PyTorch's.
+  \texttt{kraken/lib/vgsl/spred.py}) that uses NumPy; SciPy's image filters; scikit-image's filters, thinning, easiest
+  paths and drawing; Pillow; and Shapely. In Seshat it is rewritten in Julia: \texttt{baselines.jl} (Kraken's
+  \texttt{vectorize\_lines}), \texttt{outlines.jl} (\texttt{calculate\_polygonal\_environment}), \texttt{regions.jl}
+  (\texttt{vectorize\_regions}, the reading order and the order of the steps of \texttt{blla.segment}) and
+  \texttt{filters.jl} (the image filters, calculated as the C code of SciPy and scikit-image calculates them).
+  \fn{segment} calls them in Kraken's order.
+\item \textbf{What is not Julia.} The geometry of the outlines and blocks (joining, widening, cutting and overlapping
+  shapes, and a fast index of shapes, the STR tree) goes through LibGEOS.jl to GEOS, a library written in C++, the same
+  library that Kraken's Shapely calls. Its results depend on its version: with GEOS 3.13.1, the version Shapely 2.1 is
+  built with, the outlines and blocks are Kraken's to the pixel. Seshat uses the GEOS of the Julia environment it is
+  installed in (see \emph{What the check does not cover}). As in Kraken, a few general libraries underneath are written
+  in C: the page images are decoded by libjpeg-turbo and libpng (through ImageIO.jl), ALTO and PAGE files are read by
+  libxml2 (through EzXML.jl), and the larger multiplications of matrices, those of the convolutions and of the LSTM
+  layers' inputs, go to OpenBLAS, Julia's library of linear algebra, just as Kraken's images go through Pillow's C code
+  and its multiplications through PyTorch's.
 \end{itemize}
 
-\nmsection{Recognition}
+\nmsection{Reading the lines}
 \begin{itemize}
-\item \textbf{Line images.} A straight baseline is rotated level and a bent one warped piecewise, the outside of the
-  outline left white, as Kraken cuts a line with Pillow; the line is then turned to grey, scaled to 120 pixels high
-  for CATMuS Medieval by Lanczos filtering, padded with 16 pixels at each end, and inverted, as Kraken prepares it.
-  Pillow's arithmetic, as Pillow is compiled for Apple silicon, fuses each product and sum into one rounding, and
-  Seshat does too.
-\item \textbf{Network.} The convolutions, max-pooling, reshaping, bidirectional LSTM layers and output layer of the
-  model's VGSL specification, with the weights laid out as Kraken loads them into PyTorch.
-\item \textbf{Decoding.} The greedy CTC decoding: the label of highest probability at each column, repeats merged and
-  blanks left out, each character with its columns and confidence.
+\item \textbf{Line images.} Each line is cut out of the page along its outline, with everything outside the outline
+  left white. A straight baseline is rotated level, and a bent one is straightened piece by piece, as Kraken does with
+  Pillow. The line is then made grey, scaled to 120 pixels high for CATMuS Medieval (with Lanczos filtering), given 16
+  pixels of margin at each end, and turned to white on black, as Kraken prepares it. Pillow's arithmetic, as Pillow is
+  built for Apple's processors, rounds each multiplication and addition once, together, and Seshat does too.
+\item \textbf{Network.} The convolutions, max pooling, reshaping, LSTM layers and output layer that the model's VGSL
+  code describes, with the weights laid out as Kraken loads them into PyTorch.
+\item \textbf{Decoding.} Turning the network's output into text (greedy CTC decoding): at each column, the most likely
+  output is taken, repeats are merged and blanks left out. Each character keeps the columns where it was read and how
+  confident the model was.
 \end{itemize}
 
 \nmsub{The network of CATMuS Medieval, layer by layer}
-CATMuS Medieval, like Kraken's default segmentation model, is data, not a program: its file, \texttt{catmus-medieval-1.6.0.mlmodel} (16 MB), holds
-three things. The network's weights. The codec, the text of each of the network's output labels: label 0 is the blank,
-no character, and CATMuS Medieval has 252 labels, the blank and 251 characters. And the description of the network's
-layers, as Core ML's list of layers and as a specification in VGSL, Kraken's notation for networks. CATMuS Medieval's is
+CATMuS Medieval, like Kraken's default line-finding model, is data, not a program. Its file,
+\texttt{catmus-medieval-1.6.0.mlmodel} (16 MB), holds three things: the network's \textbf{weights}, the numbers it
+learnt in training; its \textbf{alphabet} (Kraken's \emph{codec}), which character each of the network's outputs
+stands for, output 0 being the \emph{blank}, ``no character here'', so that CATMuS Medieval's 252 outputs are the blank
+and 251 characters; and the description of the network's \textbf{layers}, both as Core ML's list of layers and as a
+line of VGSL, Kraken's short code for networks. CATMuS Medieval's is
 {\small\begin{verbatim}
 [1,120,0,1 Cr3,13,32 Do0.1,2 Mp2,2 Cr3,13,32 Do0.1,2 Mp2,2 Cr3,9,64 Do0.1,2 Mp2,2
  Cr3,9,64 Do0.1,2 S1(1x0)1,3 Lbx200 Do0.1,2 Lbx200 Do0.1,2 Lbx200 Do O1c252]
 \end{verbatim}
 }
-\noindent which reads, layer by layer, for a line image $w$ pixels wide (each max-pooling rounds the width down):
+\noindent The table reads it layer by layer, for the image of a line $w$ pixels wide. Each layer turns the image into a
+grid of numbers of a new size; the last column gives that size (when a size is halved, it is rounded down).
 \begin{valuetable}{@{}P{30mm} L P{30mm}@{}}
-VGSL & Layer & Size after it \\ \midrule
-\texttt{1,120,0,1} & The input: a line image in grey, 120 pixels high, of any width & $120 \times w$, 1 channel \\
-\texttt{Cr3,13,32} & A convolution of 32 filters of 3 by 13 pixels, with ReLU & $120 \times w$, 32 \\
-\texttt{Mp2,2} & Max-pooling over windows of 2 by 2 & $60 \times w/2$, 32 \\
-\texttt{Cr3,13,32} & A convolution of 32 filters of 3 by 13, with ReLU & $60 \times w/2$, 32 \\
-\texttt{Mp2,2} & Max-pooling & $30 \times w/4$, 32 \\
-\texttt{Cr3,9,64} & A convolution of 64 filters of 3 by 9, with ReLU & $30 \times w/4$, 64 \\
-\texttt{Mp2,2} & Max-pooling & $15 \times w/8$, 64 \\
-\texttt{Cr3,9,64} & A convolution of 64 filters of 3 by 9, with ReLU & $15 \times w/8$, 64 \\
-\texttt{S1(1x0)1,3} & A reshape: the 15 rows of 64 channels of each column become one vector & $w/8$ columns of 960 \\
-\texttt{Lbx200}, three times & A bidirectional LSTM along the width, 200 units in each direction, the two directions side by side & $w/8$ columns of 400 \\
-\texttt{O1c252} & The output layer: a linear map to the 252 labels at each column, made probabilities by a softmax, trained with the CTC loss & $w/8$ columns of 252 \\
-\texttt{Do0.1,2}, \texttt{Do} & Dropout, in fine-tuning only: whole channels with probability 0.1 after the convolutions and between the LSTM layers, single values with probability 0.5 after the last & unchanged \\
+VGSL & What the layer does & Size after it \\ \midrule
+\texttt{1,120,0,1} & Takes in the line: a grey image, 120 pixels high, of any width & $120 \times w$, 1 channel \\
+\texttt{Cr3,13,32} & A convolution: 32 small filters of 3 by 13 pixels slide along the image, each picking out a pattern of pen strokes; negative results are set to zero (ReLU) & $120 \times w$, 32 \\
+\texttt{Mp2,2} & Max pooling: keeps the largest value of each square of 2 by 2, halving the height and width & $60 \times w/2$, 32 \\
+\texttt{Cr3,13,32} & Another convolution of 32 filters of 3 by 13 & $60 \times w/2$, 32 \\
+\texttt{Mp2,2} & Max pooling & $30 \times w/4$, 32 \\
+\texttt{Cr3,9,64} & A convolution of 64 filters of 3 by 9 & $30 \times w/4$, 64 \\
+\texttt{Mp2,2} & Max pooling & $15 \times w/8$, 64 \\
+\texttt{Cr3,9,64} & A convolution of 64 filters of 3 by 9 & $15 \times w/8$, 64 \\
+\texttt{S1(1x0)1,3} & A reshape: each column of the image, 15 rows of 64 numbers, becomes one list of 960 numbers & $w/8$ columns of 960 \\
+\texttt{Lbx200}, three times & An LSTM, which reads the columns one after another, from left to right and from right to left, remembering what came before; 200 units in each direction, side by side & $w/8$ columns of 400 \\
+\texttt{O1c252} & The output layer: for each column, how likely each of the 252 outputs is (a softmax turns its scores into probabilities); trained with CTC & $w/8$ columns of 252 \\
+\texttt{Do0.1,2}, \texttt{Do} & Dropout, used only in training: switches off part of the network at random, so that it does not learn its training lines by heart. Whole channels, each with probability 0.1, after the convolutions and between the LSTMs; single values, each with probability 0.5, after the last LSTM & unchanged \\
 \end{valuetable}
 
-\textbf{The alphabet.} The network does not output letters: for each column of the line image it outputs the
-probabilities of 252 numbered labels, and the codec, the model's alphabet, says which character each label stands
-for. Label 0 is the blank, no character at that column; labels 1 to 251 are CATMuS Medieval's 251 characters, among
-them label 57 for \emph{a} and label 228 for \emph{p} with a stroke through its descender (U+A751), the abbreviation
-of \emph{per}. They are:
+\textbf{The alphabet.} The network does not give letters directly. For each column of the line image it gives the
+probability of each of its 252 numbered outputs, and the alphabet says which character each output stands for. Output 0
+is the blank; outputs 1 to 251 are CATMuS Medieval's 251 characters. For example, output 57 is \emph{a}, and output 228
+is \emph{p} with a stroke through its tail (U+A751), the scribes' short form of \emph{per}. The characters are:
 \begin{itemize}
 \item the 52 Latin letters, A to Z and a to z;
-\item 101 other letters: the medieval letters long s, thorn, eth, wynn, ash and l with a stroke; the letters of
-  abbreviation of \emph{per}, \emph{pro}, \emph{que}, \emph{con} and \emph{us}; superscript letters such as a, e and
-  o; and the Greek capital and small letters;
-\item 40 combining marks, written over or through the letter before them: the tilde and macron of abbreviations,
-  letters written above a letter, accents and strokes, so that an abbreviation is read as it is written, each mark a
-  character of its own (NFD);
-\item 13 digits, 0 to 9 and a few superscript digits;
-\item 45 signs of punctuation and others, among them the full stop, comma, semicolon and colon, the pilcrow, the
-  Tironian \emph{et} (U+204A), the dagger, the hedera and several kinds of space.
+\item 102 other letters: the medieval letters long s, thorn, eth, wynn, ash and l with a stroke; the letters scribes used
+  as short forms of \emph{per}, \emph{pro}, \emph{que}, \emph{con} and \emph{us}; small letters written above the
+  line, such as a, e and o; and the Greek capital and small letters;
+\item 40 marks written over or through the letter before them (\emph{combining marks}): the tilde and the bar that mark
+  a shortened word, small letters written above a letter, accents and strokes. Each mark is a character of its own
+  (NFD), so a shortened word is read just as the scribe wrote it;
+\item 13 digits, 0 to 9 and a few digits written above the line;
+\item 44 signs of punctuation and others, among them the space, the full stop, comma, semicolon and colon, the
+  paragraph sign, the Tironian sign for \emph{et} (U+204A), the dagger, the ivy-leaf ornament (the \emph{hedera}), and
+  eight characters of Unicode's Private Use Area, five of them marks.
 \end{itemize}
-The model writes only these 251 characters: one it lacks is read only once the model is fine-tuned with a wider
-alphabet (\texttt{resize = :union}).
+The model can write only these 251 characters. To read a character it lacks, it must first be trained further with a
+larger alphabet (\texttt{resize = :union}).
 
-The file is thus the blueprint of the network, its layers; the numbers that fill it, its weights; and the key to its
-output, its alphabet. Seshat reads all three: \fn{load\_model} builds the network from the description in the file, so that another Kraken model built of the
-same kinds of layer is read in the same way; the network is not written into the package. Each layer computes as Kraken computes it with
-PyTorch. The convolutions, max-poolings and activations are those of NNlib.jl, the library of neural-network functions
-on which Flux.jl and Lux.jl are built; neither framework is used. The reshape, the dropout and the output layer are
-written in the package, and so is the bidirectional LSTM: the products of a whole line's columns with the input
-weights are computed at once, by BLAS, and the recurrent step, column after column in each direction, is coded by
-hand, since that small product costs more on BLAS's threads than it saves. The probabilities are then decoded by the
-greedy CTC decoding.
+So the file holds the blueprint of the network (its layers), the numbers that fill it (its weights) and the key to its
+outputs (its alphabet). Seshat reads all three. \fn{load\_model} builds the network from the description in the file,
+rather than having CATMuS Medieval's network written into the package, so any other Kraken model built from the same
+kinds of layer is read in the same way. Each layer calculates exactly as Kraken does with PyTorch. The convolutions, max
+pooling and functions such as ReLU come from NNlib.jl, the library of neural-network functions on which the Julia
+frameworks Flux.jl and Lux.jl are built; neither framework itself is used. The reshape, the dropout and the output layer
+are written in the package, and so is the LSTM. The multiplications of all the columns of a line by the LSTM's input
+weights are done at once, by BLAS, the fast library of linear algebra; the step from one column to the next, in each
+direction, is written by hand, because that small multiplication would cost more time on BLAS's threads than it saves.
+The probabilities are then turned into text by greedy CTC decoding.
 
-\textbf{The Kraken models Seshat reads.} Seshat computes the kinds of layer of Kraken's default
-specifications, those of CATMuS Medieval and of Kraken's default segmentation model, a subset of those Kraken's VGSL describes (Kraken 7.2,
-\texttt{kraken/lib/vgsl/model.py}). \fn{load\_model} and \fn{load\_segmenter} read a model file, Core ML or
-safetensors, built of these layers alone; a model with another kind of layer stops as it is read, with an error
-that names the layer.
+\textbf{The Kraken models Seshat reads.} Kraken's VGSL can describe many kinds of layer (Kraken 7.2,
+\texttt{kraken/lib/vgsl/model.py}). Seshat can calculate those used by Kraken's default designs, those of CATMuS
+Medieval and of the default line-finding model. \fn{load\_model} and \fn{load\_segmenter} read a model file, Core ML or
+safetensors, built only from these kinds of layer. A model with any other kind of layer stops as it is read, with an
+error that names the layer.
 \begin{valuetable}{@{}P{24mm} L L@{}}
-Kind & Read & Not read \\ \midrule
-Convolution & \texttt{C} with ReLU, tanh, sigmoid or no activation (\texttt{r}, \texttt{t}, \texttt{s}, \texttt{l}) &
-  Transposed (\texttt{CT}), dilated, with leaky ReLU (\texttt{lr}) or softmax (\texttt{m}) \\
-Pooling & Max-pooling (\texttt{Mp}) & \\
+Kind of layer & Read & Not read \\ \midrule
+Convolution (filters) & \texttt{C}, followed by ReLU, tanh, sigmoid or nothing (\texttt{r}, \texttt{t}, \texttt{s},
+  \texttt{l}) & Transposed (\texttt{CT}), dilated, followed by leaky ReLU (\texttt{lr}) or softmax (\texttt{m}) \\
+Pooling (shrinking) & Max pooling (\texttt{Mp}) & \\
 Reshape, normalisation, dropout & \texttt{S}, group normalisation (\texttt{Gn}), \texttt{Do} & \\
-Recurrent & Bidirectional LSTM along the width or the height (\texttt{Lbx}, \texttt{Lby}) & LSTM in one direction
-  (\texttt{Lf}, \texttt{Lr}), summarising (\texttt{s}) or legacy (\texttt{c}, \texttt{o}); GRU (\texttt{G}) \\
-Output & Labels with the CTC loss, for recognition (\texttt{O1c}); maps, for segmentation (\texttt{O2l}) & The
-  other outputs (\texttt{O0}, \texttt{O1s}, \texttt{O1l}, \texttt{O2s}, \texttt{O2c}, augmented \texttt{a}) \\
-Structure & Layers in series (\texttt{[...]}) & Parallel blocks (\texttt{(...)}), addition (\texttt{A}), identity
-  (\texttt{I}), wav2vec 2.0 (\texttt{W}) \\
+Recurrent (reading in sequence) & LSTM in both directions, along the width or the height (\texttt{Lbx}, \texttt{Lby}) &
+  LSTM in one direction only (\texttt{Lf}, \texttt{Lr}), keeping only its last result (\texttt{s}), or of an old kind
+  (\texttt{c}, \texttt{o}); GRU (\texttt{G}) \\
+Output & Characters, trained with CTC, for reading (\texttt{O1c}); maps of the page, for finding lines (\texttt{O2l}) &
+  The other outputs (\texttt{O0}, \texttt{O1s}, \texttt{O1l}, \texttt{O2s}, \texttt{O2c}, the augmented \texttt{a}) \\
+Structure & Layers one after another (\texttt{[...]}) & Layers side by side (\texttt{(...)}), adding (\texttt{A}),
+  passing through unchanged (\texttt{I}), wav2vec 2.0 (\texttt{W}) \\
 \end{valuetable}
-\noindent Most Kraken models are trained with Kraken's default specifications and are read; models of a VGSL of
-their own, or of another program than Kraken, are not. \fn{model\_specification} tells which before a model is
-loaded: it reads the file's VGSL specification and alphabet, or kinds of object, without building the network, and
-gives each layer, a block of the specification, with what it computes in words and whether Seshat computes it,
-and, for a recognition model, the Unicode normalization form its alphabet is written in.
+\noindent Most Kraken models are trained with Kraken's default designs and can be read; models with a design of their
+own, or made by another program than Kraken, cannot. \fn{model\_specification} tells which before a model is loaded. It
+reads the model's VGSL code and its alphabet (or the kinds of object it finds) from the file, without building the
+network, and gives each layer, in words, with whether Seshat can calculate it; for a reading model, it also gives the
+Unicode form its alphabet is written in (NFD, letters and accents apart, or NFC, accented letters as one).
 {\small\begin{verbatim}
 spec = model_specification(:catmus_medieval)
-spec.vgsl                                  # the specification, a block to a layer
-all(layer -> layer.computed, spec.layers)  # true: Seshat computes every layer
+spec.vgsl                                  # the VGSL code, one block for each layer
+all(layer -> layer.computed, spec.layers)  # true: Seshat can calculate every layer
 spec.normalization                         # :NFD
 wanted = count_characters(read("transcription.txt", String), spec.normalization)
-filter(((c, n),) -> !(string(c) in spec.alphabet), wanted)  # characters the model never reads
+filter(((c, n),) -> !(string(c) in spec.alphabet), wanted)  # characters the model can never write
 \end{verbatim}
 }
-\noindent Once a model is loaded, \fn{check\_model} checks what was learnt against what was chosen: its weights
-against a VGSL specification, its own or another, layer by layer, each layer of the same kind, computing the same,
-with weights of the same shapes; a recognition model's alphabet against its output layer, its labels and the blank as
-many as the layer's units, and, given a text, the characters of the text counted in the model's normalization form,
-with those the alphabet lacks; a segmentation model's kinds of object against the maps of its output. It also gives
-the entries of the model's metadata worth reading, such as its best accuracy on the validation lines in training,
-and, with \texttt{source}, the file the weights were loaded from, which may be another than that of the
-specification, as a model fine-tuned from it is. Given also \texttt{architecture}, the file the specification was read
-from, \texttt{same\_file} says whether the two are one file and the specification its own, as when a model's own weights
-are loaded for its own architecture: the checks then hold by construction, and \fn{show\_checks} says there is
-nothing to check. \fn{show\_checks} prints them, and \fn{write\_model\_summary} writes them with \texttt{checks} for Pollis.
+
+\textbf{Checking a model once it is loaded.} \fn{check\_model} makes three tests:
+\begin{itemize}
+\item \textbf{Do the weights fit the design?} The weights are compared, layer by layer, with a VGSL code, the model's own
+  or another: each layer must be of the same kind, do the same thing, and have weights of the same sizes. This is like
+  checking that a regression with 4 variables does not come with 7 coefficients.
+\item \textbf{Is the file sound in itself?} For a reading model, its alphabet must give exactly one character to each
+  output of the last layer, output 0 being kept for the blank. For a line-finding model, each map of its output must
+  have exactly one kind of object. A file that fails is damaged or badly made. (\fn{load\_model} already refuses a file
+  that gives two characters the same output, as Kraken does.)
+\item \textbf{Does the model know every character you expect?} Given a text, its characters are counted in the
+  model's Unicode form, and those the alphabet lacks are listed: they can never be written.
+\end{itemize}
+It also gives the information stored with the weights that is worth reading, such as the best accuracy reached in
+training on lines set aside for the purpose. With \texttt{source}, it records the file the weights were loaded from,
+which may differ from the file of the VGSL code, as with a model trained further. Given also \texttt{architecture}, the
+file the VGSL code was read from, \texttt{same\_file} says whether the two are one and the same file, as when a model's
+own weights are loaded for its own design: the weights then fit by construction, and \fn{show\_checks} says so, while
+the tests of the file against itself are still made. \fn{show\_checks} prints the tests, and
+\fn{write\_model\_summary} saves them with \texttt{checks} for Pollis.
 {\small\begin{verbatim}
 model = load_model(:catmus_medieval)
 checks = check_model(model, "[1,120,0,1 ... O1c300]"; text = read("transcription.txt", String))
 show_checks(checks)   # the output layer differs: 300x400 weights against 252x400
 \end{verbatim}
 }
-\noindent \fn{write\_vgsl\_summary} goes further from a specification alone, without a file: it builds the
-network the VGSL describes with weights of zeros, runs an empty image through it and writes, as
-\fn{write\_model\_summary} does for a model, each layer with what it computes, its number of weights and the shape of
-its output, so that a specification typed by hand can be checked before a model of it is trained. On the
-specifications of CATMuS Medieval and of the default segmentation model it gives the layers, shapes and numbers of
-weights (4,089,116 and 1,260,516) that \fn{write\_model\_summary} gives from the models themselves.
+\noindent \fn{write\_vgsl\_summary} works from a VGSL code alone, without a model file. It builds the network the code
+describes, with every weight set to zero, runs an empty image through it, and writes, as \fn{write\_model\_summary}
+does for a model, each layer with what it does, its number of weights and the size of what it passes on. A design typed
+by hand can thus be checked before a model of it is trained. On the VGSL codes of CATMuS Medieval and of the default
+line-finding model it gives the same layers, sizes and numbers of weights (4,089,116 and 1,260,516) as
+\fn{write\_model\_summary} gives from the models themselves.
 {\small\begin{verbatim}
 write_vgsl_summary("architecture.json", "[1,120,0,1 Cr3,13,32 Mp2,2 S1(1x0)1,3 Lbx200 O1c100]")
 \end{verbatim}
 }
 
-Reading a page runs the network forward only, and no automatic differentiation is involved. Fine-tuning needs the
-gradient of the loss with respect to every weight: by default (\texttt{backend = NoAutoDiff()}) it is computed by a
-backward pass written in the package for every layer; Enzyme (\texttt{AutoEnzyme()}) and Mooncake
-(\texttt{AutoMooncake()}), through DifferentiationInterface, are the other choices (\emph{The gradient}, below).
+Reading a page only runs the network forwards, from the image to the text. Training it further also needs to know, for
+every weight, which way to change it to make fewer mistakes: the \emph{gradient} of the \emph{loss}, the measure of
+the mistakes. By default (\texttt{backend = NoAutoDiff()}) this is calculated by a backward pass written in the package
+for every layer. Two other choices calculate it automatically (\emph{automatic differentiation}): Enzyme
+(\texttt{AutoEnzyme()}) and Mooncake (\texttt{AutoMooncake()}), through DifferentiationInterface (\emph{The gradient},
+below).
 
 \nmsub{Right-to-left text: Hebrew, Syriac and Arabic}
-The network reads a line image from left to right, so it gives the characters of a line in display order, the
-leftmost first, where Unicode keeps a text in logical order, the order of reading. Kraken 7.2 goes from one to the other
-with its own implementation of the Unicode Bidirectional Algorithm (UAX \#9, after Unicode 17.0.0, without rules P1 and
-L3): \texttt{ketos train} puts each transcription in display order before encoding it, and \texttt{kraken ocr} puts
-the text read back in logical order, each character with its columns and confidence (both \texttt{-{}-reorder}, on by
-default, with the base direction of \texttt{-{}-base-dir}, \texttt{L}, \texttt{R} or \texttt{auto}). Seshat
-does both, with a port of Kraken's implementation, rule by rule, and of its tables of Unicode 17.0.0 (the module
-\texttt{Seshat.Bidi}): \fn{recognize} puts each line read in logical order, each character keeping its columns
-and confidence, and \fn{fine\_tune} puts each transcription in display order before encoding it, both with
-\texttt{reorder = true}, the default, and \texttt{base\_direction}, \texttt{:L}, \texttt{:R} or \texttt{nothing},
-ketos's \texttt{auto}, the direction of the first strong character. As in Kraken, validation compares the text the
-network reads with the transcriptions in display order. A line of a left-to-right script alone is the same in both
-orders, except that the algorithm leaves out the characters of class BN, such as a soft hyphen or a zero-width joiner,
-as Kraken's does. The port was not checked against Kraken's on right-to-left lines. \fn{segment} takes Kraken's \texttt{text\_direction = "horizontal-rl"}, which orders the lines and regions of
-a page written from right to left from its right.
+The network reads a line image from left to right, so it gives the characters of a line in the order they appear on
+the page, the leftmost first (\emph{display order}). Unicode, however, stores a text in the order it is read
+(\emph{logical order}), which for Hebrew starts at the right. Kraken 7.2 converts between the two with its own version
+of the Unicode Bidirectional Algorithm (UAX \#9, after Unicode 17.0.0, without rules P1 and L3): \texttt{ketos train}
+puts each transcription in display order before training on it, and \texttt{kraken ocr} puts the text read back in
+reading order, each character keeping its columns and confidence (both with \texttt{-{}-reorder}, on by default, and
+the base direction of \texttt{-{}-base-dir}: \texttt{L}, \texttt{R} or \texttt{auto}). Seshat does both, with Kraken's
+version rewritten rule by rule, and its tables of Unicode 17.0.0 (the module \texttt{Seshat.Bidi}). \fn{recognize}
+puts each line read in reading order, each character keeping its columns and confidence, and \fn{fine\_tune} puts each
+transcription in display order before training on it, both with \texttt{reorder = true}, the default, and
+\texttt{base\_direction}: \texttt{:L}, \texttt{:R} or \texttt{nothing} (ketos's \texttt{auto}, the direction of the
+first letter with a clear direction). As in Kraken, validation compares the text the network reads with the
+transcriptions in display order. A line written only from left to right is the same in both orders, except that the
+algorithm leaves out invisible formatting characters (class BN), such as a soft hyphen or a zero-width joiner, as
+Kraken's does. The rewritten version was not checked against Kraken's on right-to-left lines. \fn{segment} takes
+Kraken's \texttt{text\_direction = "horizontal-rl"}, which orders the lines and blocks of a page written from right to
+left starting from the right.
 
-What is written from left to right on a line of Hebrew, a number, a date or a word in Latin script, keeps its order,
-by the rules of the algorithm the port applies one by one. Digits are European numbers: on a line read from right to
-left they take a higher level than the letters around them, a level read from left to right, so 1453 stays 1453, in
-its place in the order of reading. A single comma, full stop, colon, slash or hyphen between two digits joins them
-(rule W4), so 1,453, 3.5, 12:30 and 1453-1492 come out whole, and a per cent or currency sign next to a number goes
-with it (rule W5); after an Arabic letter, digits are Arabic numbers (rule W2), which a comma, full stop, colon or slash
-joins, and a hyphen does not. Of two numbers in a row, 10 and 20, the one read first is the one on the right of the
-page, each still read from left to right inside. A word in Latin script, its letters strongly left to right, takes the
-higher level as digits do; Hebrew numerals written as letters, alef for 1 and bet for 2, are Hebrew letters and follow
-the right-to-left order of the line.
+On a line of Hebrew, what is written from left to right, a number, a date or a word in the Latin alphabet, keeps its
+order, by the rules of the algorithm, which the rewritten version applies one by one. Digits are \emph{European
+numbers}: on a line read from right to left they are placed one level up from the letters around them, a level read
+from left to right, so 1453 stays 1453, in its place in the order of reading. A single comma, full stop, colon, slash or
+hyphen between two digits joins them (rule W4), so 1,453, 3.5, 12:30 and 1453-1492 come out whole, and a per cent or
+currency sign next to a number goes with it (rule W5). After an Arabic letter, digits are \emph{Arabic numbers} (rule
+W2), which a comma, full stop, colon or slash joins, but a hyphen does not. Of two numbers in a row, 10 and 20, the one
+read first is the one on the right of the page, each still read from left to right inside. A word in the Latin
+alphabet, its letters clearly left to right, is placed one level up as digits are. Hebrew numerals written as letters,
+alef for 1 and bet for 2, are Hebrew letters and follow the right-to-left order of the line.
 
-The base direction matters at the ends of a line. The algorithm is applied to the characters in display order, so
-with \texttt{base\_direction = nothing}, ketos's \texttt{auto}, the first strong character is the leftmost on the
-page, which on a line of Hebrew is where the line ends: a Hebrew line that ends with a word or an abbreviation in Latin
-script is then taken as written from left to right, and its text read comes out in the wrong order.
-\texttt{base\_direction = :R} gives every line of a Hebrew, Syriac or Arabic manuscript the base direction right to
-left, whatever its characters, as Kraken's documentation advises: the base direction of the training data.
+The base direction matters at the ends of a line. The algorithm is applied to the characters in display order, so with
+\texttt{base\_direction = nothing} (ketos's \texttt{auto}) the first letter with a clear direction is the leftmost on the
+page, which on a line of Hebrew is where the line ends. A Hebrew line that ends with a word or an abbreviation in the
+Latin alphabet is then taken as written from left to right, and its text comes out in the wrong order.
+\texttt{base\_direction = :R} gives every line of a Hebrew, Syriac or Arabic manuscript the direction right to left,
+whatever its characters, as Kraken's documentation advises: the direction of the training data.
 
-\nmsection{Beyond Kraken: words in red ink, and struck through in red}
-Kraken reads a line in grey and returns its characters alone, and CATMuS Medieval reads a single grey channel; the
-words a scribe or rubricator wrote in red, such as a running title, the start of a section, or the name of an authority
-cited and the place cited, come out as the others. Seshat measures the colour of the ink of each word read on the
-line image in colour that it cuts out to read the line, which is no part of Kraken. The paper is the median colour of
-the line image; a pixel is ink when it is darker than 0.8 of the paper's lightness, or red; and red when its red is at
-least 0.55 of the paper's and its green and blue at most 0.65 and 0.75 of its own red. A word, the characters between
-two spaces, takes the columns from halfway after the character read before it to halfway before the one read after it,
-which \fn{cut\_columns} finds from the network's steps (with Kraken's 16 pixels of padding at each end), and is red when
-at least \texttt{red\_share} (0.5) of its ink is red. \fn{recognize} does this by default on a page in colour
-(\texttt{colours = true}), each prediction then holding \texttt{colours}, \texttt{:red}, \texttt{:black} or
-\texttt{:none} for each character, and \fn{write\_predictions} writes each line's text as \texttt{runs} of one colour.
-A word of black ink is \texttt{:struck}, a correction, when at least 3\% of its ink is red, in a band across the letters
-that crosses at least half the columns of its black ink and is at most 0.3 of its height. The colour is measured on the
-image, not read: faded red, a colour cast, a red initial touching a word or a red underline can mislead it.
-\fn{ink\_colours} measures the same colours afterwards, for the predictions of \fn{recognize} with
-\texttt{colours = false}: it cuts each line out of the page image again, as for reading it, and measures its words on
-the columns where the network read their characters, held in each prediction's \texttt{steps}, without reading the
-line again, so that the text is read once and its colours measured with another \texttt{red\_share} as often as
-wanted; the colours are those \fn{recognize} gives.
+\nmsub{Mirror writing: Leonardo da Vinci's notebooks}
+Leonardo da Vinci wrote most of his notebooks in mirror writing: each line runs from right to left, and each letter is
+drawn backwards, so the page reads normally only in a mirror. \texttt{base\_direction = :R} is not enough for such a
+page, because it changes only the order of the letters, not their shape, and a reading model trained on ordinary hands
+does not know the reversed letters. Kraken's four directions of writing do not include mirror writing. Seshat reads it
+by turning each page over from left to right, as a mirror does, and then finding and reading the lines on the turned
+page from left to right, like any page in the Latin alphabet. The turned page is saved with FileIO, which Seshat itself
+uses to read images, under its own name in a folder of its own; the lines file, saved next to the original page, names
+the turned page by its path from there, so that \fn{read\_page} finds it:
+{\small\begin{verbatim}
+using Seshat: FileIO
+mkpath("mirrored")
+FileIO.save("mirrored/folio_12r.jpg", reverse(FileIO.load("folio_12r.jpg"); dims = 2))
+s = segment(segmenter, read_image("mirrored/folio_12r.jpg"); path = "mirrored/folio_12r.jpg")
+write_alto("folio_12r.alto.xml", s)
+predictions = recognize(model, read_page("folio_12r.alto.xml"); base_direction = :L)
+\end{verbatim}
+}
+\noindent Pollis's Transcription panel does this for every page of a document with the choice \emph{Mirror Writing
+(Leonardo da Vinci)} of its Text Directionality step. Turning the page makes the letters face the right way, but the
+hand is still the writer's own: a model trained on other manuscripts, such as CATMuS Medieval, may read a personal hand
+poorly, and training it further on a few transcribed pages of the same notebooks usually helps. Drawings and notes in
+the margins, frequent in notebooks, can be taken for lines of text, and their order may not follow the writer's.
 
-\fn{write\_texts} with the predictions writes the text read into the page's ALTO or PAGE file word by word, as Kraken
-writes a page it has read (\texttt{serialization.py} and its templates): each word and each run of spaces with its
-box and its outline, cut from the line's outline by the perpendiculars to the baseline where its characters start and
-end (Kraken's \texttt{compute\_polygon\_section}), and each character with its own and its confidence. The places of
-the characters along the baseline are Kraken's, the network's steps scaled to the line image less the padding
-(\texttt{\_scale\_val} of \texttt{rpred}), held in each prediction's \texttt{positions}. Beyond Kraken, a word in red
-names in ALTO the \texttt{TextStyle} \texttt{red\_ink} (\texttt{FONTCOLOR="FF0000"}) in \texttt{STYLEREFS}, and a struck
-word has \texttt{STYLE="strikethrough"}; in PAGE, the \texttt{Word} holds a \texttt{TextStyle} with
-\texttt{textColour="red"} or \texttt{strikethrough="true"}. On the 65 lines of a page of BnF français 1728 read by
-CATMuS Medieval, every word, space and character has Kraken's text, identifier, box and outline, and 6 of the 4,113 ALTO
-elements and 8 of the 10,187 PAGE elements differ only in the fourth digit of a confidence; both files validate against the ALTO 4.4 and
-PAGE 2019 schemas.
+\nmsection{Beyond Kraken: words in red ink, and crossed out in red}
+Medieval scribes often wrote some words in red ink (\emph{rubrication}): a running title, the start of a section, or
+the name of an authority quoted and the place quoted. Kraken reads a line in grey and gives back only its letters, and
+CATMuS Medieval sees only shades of grey, so a red word comes out like any other. Seshat therefore measures the colour
+of the ink of each word it reads, on the colour image of the line that it cuts out to read it; Kraken does not do this.
+\begin{itemize}
+\item \textbf{Paper and ink.} The colour of the paper is taken as the middle (median) colour of the line image. A pixel
+  is ink when it is darker than 0.8 of the paper's lightness, or red. It is red when its red is at least 0.55 of the
+  paper's red, and its green and blue at most 0.65 and 0.75 of its own red.
+\item \textbf{Words.} A word, the characters between two spaces, takes the columns from halfway after the character
+  before it to halfway before the character after it. \fn{cut\_columns} finds these columns from the points where the
+  network read each character (allowing for Kraken's 16 pixels of margin at each end). A word is red when at least
+  \texttt{red\_share} (0.5) of its ink is red.
+\item \textbf{Crossed-out words.} A word in black ink is \texttt{:struck}, a correction, when at least 3\% of its ink is
+  red, in a band across the letters that crosses at least half the columns of its black ink and is at most 0.3 of its
+  height.
+\end{itemize}
+\fn{recognize} does this by default on a page in colour (\texttt{colours = true}): each result then holds
+\texttt{colours}, \texttt{:red}, \texttt{:black} or \texttt{:none} for each character, and \fn{write\_predictions}
+writes each line's text as \texttt{runs}, stretches of one colour. The colour is measured on the image, not read, so
+faded red, a tint over the whole photograph, a red initial touching a word or a red underline can mislead it.
+\fn{ink\_colours} measures the same colours afterwards, for results of \fn{recognize} with \texttt{colours = false}. It
+cuts each line out of the page image again, as for reading it, and measures its words on the columns where the network
+read their characters (kept in each result's \texttt{steps}), without reading the line again. The text is thus read
+once, and its colours can be measured as often as wanted with another \texttt{red\_share}; the colours are those
+\fn{recognize} gives.
 
-\fn{write\_tex} writes the text read on the pages of a document into a LaTeX file for XeLaTeX or Tectonic, beyond
-Kraken: a section for each page, named after its image, a line of the page to a line, in NFC, so that a font draws a
-letter with its mark as one glyph where it has one; a word in red ink in red, and a word struck through in red struck
-through with a red line (the package \texttt{ulem}). The text is set in a font of one's choice, Junicode by default,
-and the characters it lacks in a supplement, as Pollis Medieval Supplement has the four characters of CATMuS
-Medieval's alphabet that Junicode~2 lacks; with \texttt{right\_to\_left}, each line is set from the right.
+\fn{write\_texts} writes the text read into the page's ALTO or PAGE file word by word, as Kraken writes a page it has
+read (\texttt{serialization.py} and its templates). Each word, and each run of spaces, gets its box and its outline,
+cut from the line's outline by lines at right angles to the baseline where its characters start and end (Kraken's
+\texttt{compute\_polygon\_section}), and each character gets its own, with its confidence. The positions of the
+characters along the baseline are Kraken's: the network's columns scaled to the line image, less the margin
+(\texttt{\_scale\_val} of \texttt{rpred}), kept in each result's \texttt{positions}. Beyond Kraken, a red word refers in
+ALTO to the style \texttt{red\_ink} (\texttt{FONTCOLOR="FF0000"}) in \texttt{STYLEREFS}, and a crossed-out word has
+\texttt{STYLE="strikethrough"}; in PAGE, the \texttt{Word} holds a \texttt{TextStyle} with \texttt{textColour="red"} or
+\texttt{strikethrough="true"}. On the 65 lines of a page of BnF français 1728 read by CATMuS Medieval, every word, space
+and character has Kraken's text, identifier, box and outline; 6 of the 4,113 ALTO elements and 8 of the 10,187 PAGE
+elements differ, and only in the fourth digit of a confidence. Both files pass the checks of the ALTO 4.4 and PAGE 2019
+formats (their schemas).
+
+\fn{write\_tex}, which Kraken does not have, writes the text read on the pages of a document into a LaTeX file for
+XeLaTeX or Tectonic. It has a section for each page, named after its image, and one line of text for each line of the
+page. The text is in NFC, so that a font draws a letter with its accent as one shape where it has one. A word in red ink
+is printed in red, and a word crossed out in red is crossed out with a red line (with the LaTeX package \texttt{ulem}).
+The text is set in a font of your choice, Junicode by default, with the characters it lacks taken from a second font,
+just as Pollis Medieval Supplement has the four characters of CATMuS Medieval's alphabet that Junicode~2 lacks. With
+\texttt{right\_to\_left}, each line is set from the right.
 
 \nmsection{The characters of a transcription}
-Before a model reads a document, its characters can be checked against the model's alphabet: a character missing from
-it is never read. \fn{transcription\_text} gives the text of a transcription, the lines of an ALTO or PAGE file, a
-\texttt{.txt} file, or a folder of them in the order of their names. \fn{count\_characters} counts its characters,
-spaces left out, in a Unicode normalization form: NFD, a letter and its marks apart, as CATMuS Medieval writes them,
-so that é is e and the combining acute accent, or NFC, composed where Unicode can, é one character, so that e, é and ē
-are three. NFC puts a letter and its marks together only where Unicode has one character for them, as it has for é,
-not for the letters written small above a letter in medieval hands, as the i above a q; such a mark stays apart in NFC
-too. The two forms are the same text, and either can be turned into the other; they differ in what counts as one
-character, and so in the alphabet. \fn{show\_alphabet} lists the characters, each with its code point, its count and
-its kind in a word (\fn{character\_kind}), a combining mark on a dotted circle; a character that needs more, as one of
-private use, as those of the Medieval Unicode Font Initiative (MUFI; \nmcite{haugen2015}{Haugen, 2015}) are, has a note
-(\fn{character\_note}), numbered N1, N2... in the order of the code points, characters with the same note sharing
-its number. In NFC, a character of a letter and its marks, as ã, is a letter with mark, and a mark left apart has a note
-that says why, all such marks sharing it. \fn{write\_alphabet} writes the characters of
-one or more forms to the JSON file Pollis's Transcription panel shows as tables side by side.
+Before a model reads a document, the characters you expect can be checked against the model's alphabet: a character
+missing from it can never be read. \fn{transcription\_text} gives the text of a transcription: the lines of an ALTO or
+PAGE file, a \texttt{.txt} file, or a folder of them in the order of their names. \fn{count\_characters} counts its
+characters, leaving out spaces.
+
+It counts them in one of two ways, because Unicode can store a letter with an accent in two ways (two
+\emph{normalization forms}):
+\begin{itemize}
+\item \textbf{NFD} (``decomposed''): every accent or mark is a character of its own, written after its letter, as
+  CATMuS Medieval writes them. So é is e followed by an accent.
+\item \textbf{NFC} (``composed''): a letter and its accent are one character, but only where Unicode has a single
+  character for them. So e, é and ē are three different characters. Unicode has no single character for the small
+  letters that medieval scribes wrote above other letters, such as an i above a q, so such a mark stays a character of
+  its own in NFC too.
+\end{itemize}
+The two forms are the same text, and either can be turned into the other. They differ only in what counts as one
+character, and so in the size of the alphabet.
+
+\fn{show\_alphabet} lists the characters, each with its Unicode code, how often it appears and its kind in a word or two
+(\fn{character\_kind}); a mark is drawn on a dotted circle. A character that needs more explanation has a note
+(\fn{character\_note}), for example a character of Unicode's Private Use Area, as are those of the Medieval Unicode
+Font Initiative (MUFI; \nmcite{haugen2015}{Haugen, 2015}). The notes are numbered N1, N2 and so on in the order of the
+codes, and characters with the same note share its number. In NFC, a single character for a letter with its accent, such
+as ã, is a \emph{letter with mark}, and a mark left apart has a note saying why, all such marks sharing it.
+\fn{write\_alphabet} saves the characters, in one or both forms, to the JSON file that Pollis's Transcription panel shows
+as tables side by side.
 {\small\begin{verbatim}
 text = transcription_text("ground_truth")
 decomposed = count_characters(text, :NFD)
@@ -434,15 +517,16 @@ write_alphabet("alphabet.json", :NFD => decomposed, :NFC => composed)
 }
 
 \nmsection{Measuring the text read}
-\fn{error\_rates} gives the character error rate (CER) and word error rate (WER) of a text read against its ground
-truth, each a text or a vector of lines: the characters, or words, to insert, delete or replace to turn the text read
-into the ground truth, their Levenshtein distance, divided by the number of characters, or words, of the ground truth.
-Both texts are put in the same Unicode normalization form, NFD by default, as CATMuS Medieval writes, their runs of
-whitespace made one space and their lines joined by a space, so that the rates do not depend on where the lines were
-cut; this is how the competition of the test set below scores. \fn{write\_comparison} writes, for the pages of a
-document, each page's text read and its ground truth cut into runs that match the other text or not, aligned character
-by character at the least number of edits, a line break and a space counting as the same, with the rates of each page
-and of all the pages, the file Pollis's Transcription panel shows side by side.
+\fn{error\_rates} gives the character error rate (CER) and the word error rate (WER) of a text read, measured against
+its ground truth, the transcription made by hand. Each may be a text or a list of lines. The CER is the number of
+characters to add, remove or change to turn the text read into the ground truth (their \emph{Levenshtein distance}),
+divided by the number of characters of the ground truth; the WER counts words in the same way. Both texts are first
+written in the same Unicode form, NFD by default, as CATMuS Medieval writes; several spaces become one, and the lines
+are joined with a space, so that the rates do not depend on where the lines were cut. This is how the competition of the
+test pages below scores. \fn{write\_comparison} writes, for the pages of a document, each page's text read and its
+ground truth, cut into stretches that match the other text or not. The two are lined up letter by letter with the fewest
+changes, a line break and a space counting as the same, and the rates of each page and of all the pages are added. This
+is the file Pollis's Transcription panel shows side by side.
 {\small\begin{verbatim}
 text_read = [p.text for p in recognize(model, page)]
 truth = [line.text for line in read_page("folio_12r.gt.xml").lines]
@@ -452,27 +536,31 @@ write_comparison("comparison.json", [("folio_12r.jpg", text_read, truth)])
 }
 
 \nmsection{Ground truth from a transcription}
-A page is often transcribed already, in an edition or a keyboarded text, but without its line breaks. \fn{align\_text}
-cuts such a transcription into the page's lines, for \fn{fine\_tune}:
+To train a model further, you need the text of each line of a page. Often a page has already been transcribed, in a
+printed edition or a typed text, but without its line breaks. \fn{align\_text} cuts such a transcription into the
+page's lines, ready for \fn{fine\_tune}:
 \begin{itemize}
-\item \textbf{Alignment.} The lines are read by a model and the readings joined in reading order, a line ending in a
-  hyphen glued to the next and the others joined with a space. The joined readings are aligned with the transcription
-  by edit distance, and the transcription is cut where the joins between the lines fall, at a space or after a
-  hyphen; of two alignments with as many edits, the one that cuts at the edge of a word is taken.
-\item \textbf{Equivalents.} For the alignment only, the characters the model writes are put in the transcription's
-  forms: by default (\fn{PRINT\_EQUIVALENTS}), long s as s, æ as ae, œ as oe, \early{ꝗ} as q;, \early{⁊} as \& and \early{ꝫ} as ;, as most
-  transcriptions of early printed books write them. The characters of \texttt{restore}, \texttt{"æÆ"} say, are put back
-  in a line's ground truth where the model reads them and the transcription writes their equivalent.
-\item \textbf{Lines left out.} A line gets no ground truth, which \fn{fine\_tune} skips, when the model reads nothing
-  in it, when the transcription does not have it (a running head, a catchword, a signature, a letter of a diagram),
-  when its text matches the regular expression \texttt{exclude} (a mark of the transcription the page does not print),
-  when it starts or ends inside a word, or when its text differs from its reading by more than \texttt{max\_cer} of
-  its characters, 15\% by default.
+\item \textbf{Lining up.} A model reads the lines first, and its readings are joined in reading order: a line that ends
+  in a hyphen is glued to the next, the others are joined with a space. This joined reading is lined up with the
+  transcription, character by character, with as few changes as possible (by \emph{edit distance}). The transcription
+  is then cut where the line breaks of the reading fall, at a space or after a hyphen. Of two ways of lining up that
+  need as many changes, the one that cuts at the edge of a word is taken.
+\item \textbf{Characters written differently.} Transcriptions often write some characters in a modern way. For the
+  lining up only, the characters the model reads are therefore written as the transcription would write them. By
+  default (\fn{PRINT\_EQUIVALENTS}), as most transcriptions of early printed books write them: long s as s, æ as ae, œ
+  as oe, \early{ꝗ} as q;, \early{⁊} as \& and \early{ꝫ} as ;. The characters given in \texttt{restore} (for example
+  \texttt{"æÆ"}) are put back into a line's ground truth where the model reads them and the transcription writes the
+  modern form.
+\item \textbf{Lines left out.} A line gets no ground truth, and \fn{fine\_tune} skips it, when the model reads nothing
+  in it; when the transcription leaves it out (a running head, a catchword at the foot of the page, a printer's mark, a
+  letter in a diagram); when its text matches the pattern \texttt{exclude} (a mark the transcription adds that the page
+  does not print); when it would start or end in the middle of a word; or when its text differs from the model's
+  reading in more than \texttt{max\_cer} of its characters, 15\% by default.
 \end{itemize}
-Each line comes back as an \fn{AlignedLine}, with its reading, its text, its ground truth, its status (\fn{:kept} or
-why it is left out) and its character error rate. \fn{write\_texts} writes the ground truths into the page's ALTO or
-PAGE file, keeping the rest of it: one \texttt{String} for each line of an ALTO file, the line's own
-\texttt{TextEquiv} in a PAGE file.
+Each line comes back as an \fn{AlignedLine}, with the model's reading, the transcription's text, its ground truth,
+whether it was kept (\fn{:kept}, or why it was left out) and its character error rate. \fn{write\_texts} writes the
+ground truths into the page's ALTO or PAGE file, keeping the rest of it: one \texttt{String} for each line of an ALTO
+file, the line's own \texttt{TextEquiv} in a PAGE file.
 {\small\begin{verbatim}
 page = read_page("p024.alto.xml")
 aligned = align_text(model, page, read("p024.txt", String); restore = "æÆ")
@@ -481,261 +569,304 @@ write_texts("p024.alto.xml", "p024.gt.xml", aligned)
 }
 
 \nmsection{Fine-tuning}
-\fn{fine\_tune} trains a recognition model further on the lines of transcribed ALTO or PAGE files, as Kraken 7.2's
-\texttt{ketos train -i} trains the model it loads, with ketos's defaults but for the size of a batch.
+A model trained on many manuscripts reads a new one fairly well; trained a little further on a few transcribed pages of
+that manuscript (\emph{fine-tuning}), it reads it much better. \fn{fine\_tune} trains a reading model further on the
+lines of transcribed ALTO or PAGE files, as Kraken 7.2's \texttt{ketos train -i} trains the model it loads, with
+Kraken's settings except for the number of lines in a batch.
 \begin{itemize}
-\item \textbf{Lines.} Each line with a transcription, cut and prepared as for recognition; its text normalised as the
-  model's own were (NFD for CATMuS Medieval), runs of whitespace made one space and the ends stripped. Without
-  validation pages, a random tenth of the lines validates.
-\item \textbf{New characters.} With \texttt{resize = :fail}, the default, a character the model has no label for is
-  an error; with \texttt{resize = :union}, as \texttt{ketos train -{}-resize union}, each such character gets a label
-  after the model's own, and the output layer a row of Xavier-uniform weights and a zero bias for it. With
-  \texttt{resize = :new}, as \texttt{-{}-resize new}, the model keeps only its labels of the characters of the
-  training texts, in its order, and the rows of the output layer for them; the characters it has none for get a label
-  after them, in the order they first appear in the training lines. ketos narrows the alphabet only when a training
-  text has a character the model has no label for; \texttt{:new} always does.
-\item \textbf{Batches.} The lines shuffled at each epoch, \texttt{batch\_size} lines to a batch (by default as
-  many as the computer has cores, below), padded with zeros to the widest of the batch for the convolutions, and each
-  read only up to its own length by the LSTM layers, as PyTorch's packed sequences read it.
-\item \textbf{Augmentation.} With \texttt{augment = true}, as \texttt{-{}-augment}, each training line is
-  distorted at random before each step, as Kraken 7.2 distorts it (below). The validation lines are not distorted.
-\item \textbf{Loss.} The log-softmax of the output and PyTorch's CTC loss, summed over the lines of the batch, an
-  impossible alignment counted as zero, computed in single precision by PyTorch's forward and backward recursions.
-\item \textbf{Gradient.} By the backward pass of each layer of the network, written in Seshat, by default, or
-  by reverse-mode automatic differentiation (below), each line of a batch on one of Julia's threads. Dropout is as the model specifies it: CATMuS Medieval drops a tenth of the channels, whole, after each convolution and each of its
-  first two LSTM layers, and half of the values before its output layer. The masks come from a seed drawn for each
-  line, so a step can be repeated.
-\item \textbf{Step.} The gradient clipped to a norm of 1, then a step of the optimiser at a constant learning rate:
-  by default AdamW at 0.001, with betas of 0.9 and 0.999 and no weight decay, or any rule of Optimisers.jl.
-\item \textbf{Validation and stopping.} After each epoch, the character accuracy, 1 less the character error rate
-  (the edit distance of the text read from each line's text, summed over the lines and divided by the number of
-  characters of the texts), and the word accuracy, the same of the words, on the validation lines, as Kraken measures
-  them; \texttt{report} gives both for every epoch. Training stops
-  when the character accuracy has not improved for 10 epochs, and the model returned is that of the best epoch. A
-  word accuracy is below 0 when the words to insert, delete or substitute outnumber the words of the transcriptions.
+\item \textbf{Lines.} Every line with a transcription, cut out and prepared as for reading. Its text is written in the
+  same Unicode form as the model's own (NFD for CATMuS Medieval), several spaces become one, and spaces at the ends are
+  removed. Without validation pages (pages set aside to measure progress), a random tenth of the lines is set aside.
+\item \textbf{New characters.} With \texttt{resize = :fail}, the default, a character the model has no output for is an
+  error. With \texttt{resize = :union}, as \texttt{ketos train -{}-resize union}, each such character gets a new output
+  after the model's own, and the output layer a new row of weights for it, drawn at random (Xavier uniform), with a
+  bias of zero. With \texttt{resize = :new}, as \texttt{-{}-resize new}, the model keeps only its outputs for the
+  characters found in the training texts, in its own order, and the rows of the output layer for them; the characters
+  it lacks get new outputs after them, in the order they first appear in the training lines. Kraken makes the alphabet
+  smaller only when a training text has a character the model lacks; \texttt{:new} always does.
+\item \textbf{Batches.} The lines are shuffled at each pass through them (each \emph{epoch}) and taken
+  \texttt{batch\_size} at a time (by default as many as the computer has processor cores, see below). The lines of a
+  batch are padded with zeros to the width of the widest for the convolutions, and the LSTMs read each only up to its
+  own length, as PyTorch's \emph{packed sequences} do.
+\item \textbf{Distortion.} With \texttt{augment = true}, as \texttt{-{}-augment}, each training line is distorted a
+  little at random before each step, as Kraken 7.2 distorts it (see below). The validation lines are not distorted.
+\item \textbf{Loss.} The measure of the mistakes is PyTorch's CTC loss on the output (after a log-softmax), added up
+  over the lines of the batch. A line whose text cannot fit its width counts as zero. It is calculated in single
+  precision, in the same steps as PyTorch, forwards and backwards.
+\item \textbf{Gradient.} Which way to change each weight, calculated by the backward pass of each layer, written in
+  Seshat (the default), or by automatic differentiation (see below), each line of a batch on one of Julia's threads.
+  Dropout is as the model describes it: CATMuS Medieval switches off a tenth of the channels, whole, after each
+  convolution and after each of its first two LSTMs, and half of the values before its output layer. Which parts are
+  switched off comes from a random seed drawn for each line, so a step can be repeated exactly.
+\item \textbf{Step.} The gradient is cut down to a length (\emph{norm}) of at most 1, and the weights are changed by a
+  step of the optimiser at a constant learning rate (the size of the steps): by default AdamW at 0.001, with betas
+  (its two memory factors) of 0.9 and 0.999 and no weight decay, or any rule of Optimisers.jl.
+\item \textbf{Validation and stopping.} After each epoch, the accuracy is measured on the validation lines, as Kraken
+  measures it. The \emph{character accuracy} is 1 minus the character error rate: the number of characters to change
+  to turn the text read on each line into the line's text, added up over the lines and divided by the number of
+  characters of the texts. The \emph{word accuracy} is the same, counted in words. \texttt{report} gives both for every
+  epoch. Training stops when the character accuracy has not improved for 10 epochs, and the model of the best epoch is
+  returned. The word accuracy is below 0 when there are more words to add, remove or change than there are words in the
+  transcriptions.
 \end{itemize}
 
 \nmsub{AdamW}
-AdamW, of \nmcite{loshchilov2019}{Loshchilov and Hutter (2019)}, is Kraken's default optimiser: the step of Adam
-(\nmcite{kingma2015}{Kingma and Ba, 2015}), with a weight decay that is not scaled by it. \fn{fine\_tune} takes it from
-Optimisers.jl, whose \texttt{AdamW} applies PyTorch's rule. Kraken's LSTM layers have two biases for each gate, which
-always add up, and Seshat keeps their sum: AdamW is given half the sum and its step is counted twice, which is
-what PyTorch's two steps add up to, decay included, and the sum is counted twice in the norm of the gradient that is
-clipped.
+The optimiser is the rule that decides how far to move each weight at each step. AdamW
+(\nmcite{loshchilov2019}{Loshchilov and Hutter, 2019}) is Kraken's default. It is Adam (\nmcite{kingma2015}{Kingma
+and Ba, 2015}), which adapts the size of the step to each weight, together with a slight pull of every weight towards
+zero (\emph{weight decay}) that Adam's adapting does not change. \fn{fine\_tune} takes it from Optimisers.jl, whose
+\texttt{AdamW} follows PyTorch's rule. One detail: Kraken's LSTMs have two biases (added constants) for each gate,
+which are always added together, and Seshat keeps only their sum. AdamW is given half the sum and its step is counted
+twice, which comes to what PyTorch's two steps add up to, decay included; the sum is also counted twice in the length
+of the gradient that is cut down to 1.
 
 \nmsub{Other optimisers}
-\texttt{optimiser} takes any rule of Optimisers.jl in place of AdamW, for example \texttt{Optimisers.Adam(1e-4)},
-the optimiser and learning rate CATMuS Medieval was trained with. The rule is the whole choice, its learning rate and
-weight decay included, so that no keyword stands for a setting another rule does not have. The step of the LSTM
-layers' summed biases, twice the update of half the sum, is PyTorch's two steps exactly for every rule whose step is
-a function of the gradient and its state, plus a decay in proportion to the weight, as Adam's, SGD's with momentum
-and RMSProp's are. Kraken's other optimisers, Adam, SGD and RMSprop, are rules of Optimisers.jl too (\texttt{Adam},
-\texttt{Momentum}, \texttt{RMSProp}), but only AdamW is checked against PyTorch (below).
+\texttt{optimiser} takes any rule of Optimisers.jl in place of AdamW, for example \texttt{Optimisers.Adam(1e-4)}, the
+optimiser and learning rate CATMuS Medieval was trained with. The rule is the whole choice, its learning rate and
+weight decay included, so that no setting of \fn{fine\_tune} stands for something another rule does not have. The
+doubled step of the LSTMs' summed biases matches PyTorch's two steps exactly for every rule whose step depends only on
+the gradient and the rule's memory, plus a decay in proportion to the weight, as Adam, SGD with momentum and RMSProp
+do. Kraken's other optimisers, Adam, SGD and RMSprop, are in Optimisers.jl too (\texttt{Adam}, \texttt{Momentum},
+\texttt{RMSProp}), but only AdamW has been checked against PyTorch (see below).
 
-\nmsub{Learning rate, warmup, schedules and a frozen backbone}
-As in ketos, all off by default. \texttt{learning\_rate} sets the rule's learning rate (\texttt{-{}-lrate}).
-\texttt{warmup} raises it over that many steps (\texttt{-{}-warmup}) as Kraken does: Kraken sets the rate of each
-step after the step before, so its first step is at the full rate and the next at $1/n$, $2/n$ and so on of it, up to
-the whole; Seshat does the same, so that a warmup trains as ketos's does. \texttt{schedule = :cosine} is
-PyTorch's cosine annealing (\texttt{-{}-schedule cosine}), stepped at the end of each epoch once the warmup is over:
-the rate falls from \texttt{learning\_rate} to \texttt{cosine\_minimum}, $10^{-6}$, over \texttt{cosine\_epochs},
-10, Kraken's defaults, and rises again after them, as PyTorch's does. \texttt{schedule} may also be any function of
-the step, numbered from 1, that gives its learning rate, such as \texttt{t -> 1e-3 * 0.99\^{}t} or a schedule of
-ParameterSchedulers.jl, whose schedules are called that way and compose a warmup of their own; it gives the rate of
-every step, so \texttt{learning\_rate} and \texttt{warmup} are not given with it. Seshat does not depend on
-ParameterSchedulers.jl for that.
+\nmsub{Learning rate, warm-up, schedules and a frozen network}
+As in Kraken, all off by default.
+\begin{itemize}
+\item \textbf{Learning rate.} \texttt{learning\_rate} sets the size of the steps (Kraken's \texttt{-{}-lrate}).
+\item \textbf{Warm-up.} \texttt{warmup} starts with small steps and raises them to the full size over that many steps
+  (\texttt{-{}-warmup}), as Kraken does. Kraken sets the rate of each step after the step before, so its first step is
+  at the full rate and the next at $1/n$, $2/n$ and so on of it, up to the whole; Seshat does the same, so that a
+  warm-up trains as Kraken's does.
+\item \textbf{Cosine.} \texttt{schedule = :cosine} is PyTorch's cosine annealing (\texttt{-{}-schedule cosine}),
+  applied at the end of each epoch once the warm-up is over: the rate falls along a cosine curve from
+  \texttt{learning\_rate} to \texttt{cosine\_minimum}, $10^{-6}$, over \texttt{cosine\_epochs}, 10 (Kraken's
+  defaults), and rises again after them, as PyTorch's does.
+\item \textbf{Your own schedule.} \texttt{schedule} may also be any function that gives the learning rate of each step,
+  numbered from 1, such as \texttt{t -> 1e-3 * 0.99\^{}t}, or a schedule of ParameterSchedulers.jl, whose schedules
+  are called that way and can include a warm-up of their own. It gives the rate of every step, so
+  \texttt{learning\_rate} and \texttt{warmup} are not given with it. Seshat does not need ParameterSchedulers.jl for
+  this.
+\item \textbf{Kraken's other schedules}, PyTorch's too, at Kraken's defaults. \texttt{:exponential} multiplies the rate
+  by \texttt{gamma}, 0.1, at the end of each epoch, and \texttt{:step} every \texttt{step\_size}, 10, epochs.
+  \texttt{:reduce\_on\_plateau}, which suits stopping early, is applied after each epoch's validation, on its character
+  accuracy: once the accuracy has not risen by at least a relative $10^{-4}$ for more than \texttt{plateau\_patience},
+  5, epochs, the rate is multiplied by \texttt{plateau\_factor}, 0.1.
+\item \textbf{One cycle.} \texttt{:one\_cycle} is applied after every step and needs a number of epochs. The rate rises
+  from a 25th of \texttt{learning\_rate} to its full value over the first 30\% of the cycle, then falls along a cosine
+  to a 250,000th of it, while AdamW's first beta falls from 0.95 to 0.85 and rises back. Kraken counts the length of
+  the cycle as the epochs times the number of training lines, not of batches, so with batches of more than one line the
+  cycle is cut short; Seshat counts it the same way. Adam's correction of its first memory factor is then
+  Optimisers.jl's, the product of the betas of the steps, where PyTorch's is the current beta to the power of the
+  number of steps, a difference that only a changing beta makes.
+\item \textbf{Frozen network.} \texttt{freeze\_backbone} trains only the output layer for that many steps
+  (\texttt{-{}-freeze-backbone}). Every layer before it, the \emph{backbone}, keeps its weights and takes no step; the
+  gradient is cut down over the output layer alone, and the backward pass stops at the output layer, which makes those
+  steps faster. The optimiser's memory for the backbone starts at its first step, as PyTorch's does for weights that
+  had no gradient, and at the same learning rate as the output layer's: Kraken's optimiser holds every weight from the
+  start, so releasing the backbone adds none.
+\end{itemize}
 
-Kraken's other schedules are PyTorch's too, at Kraken's defaults. \texttt{:exponential} multiplies the rate by
-\texttt{gamma}, 0.1, at the end of each epoch, and \texttt{:step} every \texttt{step\_size}, 10, epochs.
-\texttt{:reduce\_on\_plateau}, which suits early stopping, is stepped after each epoch's validation, on its character
-accuracy: once the accuracy has not risen by a relative $10^{-4}$ for more than \texttt{plateau\_patience}, 5, epochs,
-the rate is multiplied by \texttt{plateau\_factor}, 0.1. \texttt{:one\_cycle} is stepped after every step and needs a
-number of epochs: the rate rises from a 25th of \texttt{learning\_rate} to it over the first 30\% of the cycle and
-falls along a cosine to a 250,000th of it, while the first beta of AdamW falls from 0.95 to 0.85 and rises back.
-Kraken counts the cycle as the epochs times the number of training lines, not of batches, so that with batches of
-more than one line the cycle is cut short, and Seshat counts it the same. Adam's correction of its first
-moment is then Optimisers.jl's, the product of the betas of the steps, where PyTorch's is the current beta to the
-power of the steps, a difference that only a cycled beta makes. \texttt{freeze\_backbone} trains only the
-output layer over that many steps (\texttt{-{}-freeze-backbone}): every layer before it, the backbone, keeps its
-weights and takes no step, the gradient is clipped over the output layer alone, and the pass back stops at the output
-layer, which makes those steps faster. The backbone's optimiser state starts at its first step, as PyTorch's does for
-weights that had no gradient, and at the same learning rate as the output layer's: Kraken's optimiser holds every
-weight from the start, so unfreezing adds none to it.
-
-\nmsub{Augmentation}
-With \texttt{augment = true}, each training line is distorted at random each time it is trained on, by Kraken 7.2's
-13 distortions of a manuscript line, with Kraken's probabilities ($p$) and ranges. Half the lines are left as they
-are. For each of the others, every distortion is drawn with its probability; when more than 3 are drawn, 3 of them are
-kept at random; they are applied in the order of the table, and the line is then kept between 0 and 1.
+\nmsub{Distortion}
+Distortion (in machine learning, \emph{augmentation}) makes a few transcribed pages go further: the network sees each
+line a little differently each time, as another scribe, scan or page might show it. With \texttt{augment = true}, each
+training line is distorted at random each time it is trained on, by Kraken 7.2's 13 distortions of a manuscript line,
+with Kraken's probabilities ($p$) and ranges. Half the lines are left as they are. For each of the others, every
+distortion is drawn with its probability; when more than 3 are drawn, 3 of them are kept at random. They are applied in
+the order of the table, and the line's values are then kept between 0 and 1.
 \begin{center}\small
 \begin{tabularx}{\linewidth}{@{}p{24mm}p{8mm}>{\raggedright\arraybackslash}X@{}}
 \toprule
 \textbf{Distortion} & \textbf{$p$} & \textbf{What it does} \\
 \midrule
-Warp & 0.25 & One of four, each as likely: an affine map (a shift of up to 2\% of the width and 4\% of the height, a
-  scale of 0.92 to 1.08 and a horizontal shear of up to 3 degrees); a perspective (each corner moved inwards by up to
-  15\% of half the width and half the height); a rotation of up to 2 degrees; or an elastic warp (each pixel moved by
-  a smooth random field, of strength 20 and smoothing 5 pixels) \\
-Morph & 0.20 & The ink dilated (blotted) or eroded (faded), each as likely, over 3 by 3 pixels, by half to all the
+Warp & 0.25 & One of four, each as likely: a shift of up to 2\% of the width and 4\% of the height, with a scale of
+  0.92 to 1.08 and a slant of up to 3 degrees (an \emph{affine} map); a change of perspective, each corner moved inwards
+  by up to 15\% of half the width and half the height; a rotation of up to 2 degrees; or a rubbery warp, each pixel
+  moved by a smooth random amount (of strength 20, smoothed over 5 pixels) \\
+Morph & 0.20 & The ink thickened (blotted) or thinned (faded), each as likely, over 3 by 3 pixels, by half to all the
   way \\
-Show-through & 0.20 & The verso: the line mirrored, blurred over 5 by 5 pixels, shifted by up to a sixth of the
-  height and by any amount across, and laid under the ink at 8\% to 25\% of its strength \\
-Ruling & 0.15 & One or two faint ruled lines, 1 to 2 pixels wide, at 10\% to 30\% of the ink, sloping by up to 2
-  pixels across the line \\
-Intrusion & 0.20 & The ascenders and descenders of the neighbouring lines: at the top, the bottom or both, a band of
-  8\% to 22\% of the height filled with the line itself, shifted by 65\% to 90\% of its height \\
+Show-through & 0.20 & The writing on the other side of the leaf showing through: the line mirrored, blurred over 5 by
+  5 pixels, shifted by up to a sixth of its height and by any amount along it, and laid under the ink at 8\% to 25\% of
+  its strength \\
+Ruling & 0.15 & One or two faint ruled lines, 1 to 2 pixels wide, at 10\% to 30\% of the strength of the ink, sloping
+  by up to 2 pixels from one end of the line to the other \\
+Intrusion & 0.20 & The tails and tops of the letters of the lines above and below: at the top, the bottom or both, a
+  band of 8\% to 22\% of the height filled with the line itself, shifted by 65\% to 90\% of its height \\
 Greyscale & 0.25 & A colour line made grey; a grey line, the only kind Seshat reads, is left as it is \\
-Colour & 0.30 & Brightness, contrast, saturation and hue of a colour line; on a grey line, the ink scaled by 0.6 to
-  1.15 \\
-Gamma & 0.25 & The line, dark on light, raised to a power of 0.6 to 1.6 \\
-Shading & 0.20 & An uneven light: the paper darkened smoothly by up to 10\% to 35\%, from a coarse random grid of two
+Colour & 0.30 & The brightness, contrast, saturation and hue of a colour line changed; on a grey line, the ink
+  darkened or lightened by a factor of 0.6 to 1.15 \\
+Gamma & 0.25 & The greys made darker or lighter as a whole: the line, dark on light, raised to a power of 0.6 to 1.6 \\
+Shading & 0.20 & Uneven light: the paper smoothly darkened by up to 10\% to 35\%, following a coarse random grid of two
   rows and a column for about every 192 pixels \\
-Microfilm & 0.10 & A harsh contrast, an S-curve of steepness 6 to 14 about 0.45 to 0.7 of the light, and a film
-  grain of a standard deviation of 0.02 to 0.05 \\
-Noise & 0.20 & Gaussian noise of a standard deviation of 0.04 \\
-Blur & 0.20 & A Gaussian blur of 3 by 3 pixels, of a standard deviation of 0.1 to 1 pixel \\
-Erasing & 0.10 & A rectangle of 1\% to 8\% of the line, of an aspect ratio of 0.3 to 3.3, set to the paper \\
+Microfilm & 0.10 & The harsh look of a microfilm: a sharp contrast (an S-shaped curve of steepness 6 to 14, centred at
+  0.45 to 0.7 of the brightness) and a grain with a standard deviation of 0.02 to 0.05 \\
+Noise & 0.20 & Random speckle (Gaussian noise) with a standard deviation of 0.04 \\
+Blur & 0.20 & A slight blur over 3 by 3 pixels (Gaussian, with a standard deviation of 0.1 to 1 pixel) \\
+Erasing & 0.10 & A rectangle of 1\% to 8\% of the line, between 0.3 and 3.3 times as wide as it is high, painted the
+  colour of the paper \\
 \bottomrule
 \end{tabularx}
 \end{center}
-Kraken draws its numbers with PyTorch's generator and distorts with torchvision; \fn{fine\_tune} draws them
-with Julia's, from \texttt{rng}, and samples the warps by bilinear interpolation with NNlib's \fn{grid\_sample},
-whose corners fall on the centres of the corner pixels, where torchvision's fall on their edges. The distortions are
-therefore Kraken's in kind, not value for value. The numbers the augmentation draws come from the same \texttt{rng}
-as the shuffling and the dropout, so a run with augmentation does not repeat the dropout of a run without it.
+Kraken draws its random numbers with PyTorch's generator and distorts with the Python library torchvision.
+\fn{fine\_tune} draws them with Julia's generator, from \texttt{rng}, and moves the pixels of the warps with NNlib's
+\fn{grid\_sample}, which blends the four nearest pixels (\emph{bilinear interpolation}) and places the corners of the
+image at the centres of the corner pixels, where torchvision places them at their edges. The distortions are therefore
+of the same kinds as Kraken's, but not the very same values. The random numbers of the distortions come from the same
+\texttt{rng} as the shuffling and the dropout, so a run with distortion does not repeat the dropout of a run without it.
 
 \nmsub{Batches and threads}
-The lines of a batch are differentiated at the same time, one on each of Julia's threads, so a batch keeps the
-processor busy only when it has a line for each core. \texttt{batch\_size = :auto}, the default, is therefore the
-number of the computer's cores (\texttt{Sys.CPU\_THREADS}), with Julia started with a thread on each
-(\texttt{julia -t auto}); a batch of 1, ketos's default, would leave all cores but one idle, since PyTorch shares the
-work of one line among its threads and Seshat does not. A batch of a given size gives the same model on every
-computer, whatever its cores; \texttt{:auto} gives a computer with other cores other batches, and so another model,
-so a fine-tuning that is to be repeated elsewhere names its number. CATMuS Medieval was trained with batches of 64.
+The lines of a batch are worked on at the same time, one on each of Julia's threads, so a batch keeps the processor busy
+only when it has a line for each core. \texttt{batch\_size = :auto}, the default, is therefore the number of the
+computer's cores (\texttt{Sys.CPU\_THREADS}), with Julia started with a thread for each (\texttt{julia -t auto}). A
+batch of 1, Kraken's default, would leave all cores but one idle, since PyTorch shares the work of one line among its
+threads and Seshat does not. A batch of a given size gives the same model on every computer, whatever its cores;
+\texttt{:auto} gives a computer with a different number of cores different batches, and so a different model. A
+fine-tuning that is to be repeated elsewhere should therefore give the number. CATMuS Medieval was trained with batches
+of 64.
 
-A batch's lines are differentiated in groups, as many lines at a time as there are threads, and no more than half
-of the computer's memory holds, at about 0.75~GB a line of 2,000 columns, so that a batch of 64 needs the memory of
-a group, not of 64 lines. The gradients of the lines are added in their order, so that the threads and the order in
-which they finish do not change the sum.
+The lines of a batch are worked on in groups, as many at a time as there are threads, and no more than half of the
+computer's memory can hold, at about 0.75~GB for a line of 2,000 columns. A batch of 64 thus needs the memory of one
+group, not of 64 lines. The gradients of the lines are added up in their order, so that the threads, and the order in
+which they finish, do not change the sum.
 
 \nmsub{The gradient}
-\texttt{backend = NoAutoDiff()}, the default, computes the gradient by the backward pass of each layer, written in
-Seshat: the forward pass of a line keeps what each layer's backward pass needs, and the backward pass goes from
-the gradient of the CTC loss with respect to the output back to the first convolution. A convolution's is NNlib's
-gradients of its filters and of its input, through the derivative of its activation; a dropout's, its mask again; a
-max-pooling's, NNlib's, to the largest value of each window; the reshape's, each value moved back where it came
-from; an LSTM layer's, backpropagation through time over the gates and states the forward pass keeps, with the
-products over a whole line by BLAS; a group normalisation's, PyTorch's: for each channel, the sums over the image of
-the gradient and of its product with the input give the gradients of the channel's weight and bias, and, weighted by
-the weights of the group's channels, the two terms that the group's mean and variance add to the gradient of each of
-its values, the sums in double precision; the output layer's, two products of matrices. The first convolution's
-gradient with respect to the line itself is not computed, since nothing needs it. Group normalisation, which
-recognition models such as CATMuS-Print's have after their convolutions, is trained only by this backward pass: its
-moments are PyTorch's sums, in PyTorch's order, which no automatic differentiation has a rule for.
+\texttt{backend = NoAutoDiff()}, the default, calculates the gradient by a backward pass written in Seshat for each
+layer. The forward pass of a line keeps what each layer's backward pass will need, and the backward pass then works from
+the gradient of the CTC loss at the output back to the first convolution, layer by layer:
+\begin{itemize}
+\item a convolution: NNlib's gradients of its filters and of its input, through the derivative of its function (such
+  as ReLU);
+\item a dropout: the same parts switched off again;
+\item a max pooling: NNlib's, passed to the largest value of each square;
+\item the reshape: each value moved back to where it came from;
+\item an LSTM: \emph{backpropagation through time}, going back over the gates and states the forward pass kept, with
+  the multiplications over a whole line done by BLAS;
+\item a group normalisation: PyTorch's. For each channel, the sums over the image of the gradient, and of its product
+  with the input, give the gradients of the channel's weight and bias; weighted by the weights of the group's channels,
+  they also give the two terms that the group's average and spread add to the gradient of each of its values. These
+  sums are in double precision;
+\item the output layer: two multiplications of matrices.
+\end{itemize}
+The first convolution's gradient with respect to the line image itself is not calculated, since nothing needs it. Group
+normalisation, which reading models such as CATMuS-Print's have after their convolutions, is trained only by this
+backward pass: its averages and spreads are PyTorch's sums, added in PyTorch's order, which no automatic
+differentiation has a rule for.
 
-The backward pass is the default because it is exact, fast and safe: its gradient is that of automatic
-differentiation, within the rounding of single precision (below), Julia compiles it in some 10 seconds where Enzyme
-takes about two minutes, the gradient on the two drawn lines takes 0.8 seconds against Enzyme's 1.2, and it runs
-with Julia's garbage collector, which Enzyme's code cannot (next paragraph).
+The backward pass is the default because it is exact, fast and safe:
+\begin{itemize}
+\item its gradient is that of automatic differentiation, up to the rounding of single precision (see below);
+\item Julia compiles it in some 10 seconds, where Enzyme takes about two minutes, and the gradient on the two lines of
+  the test page takes 0.8 seconds against Enzyme's 1.2;
+\item it runs with Julia's garbage collector, the part of Julia that frees memory no longer in use, which Enzyme's code
+  cannot (next paragraph).
+\end{itemize}
 
-\texttt{backend = AutoEnzyme()} (\nmcite{moses2020}{Moses and Churavy, 2020}), or \texttt{AutoMooncake()} with
-Mooncake loaded, computes the gradient by automatic differentiation instead, through DifferentiationInterface. Each gives the gradient in its own form, read back into the form of the layers
-before clipping and AdamW. The LSTM layers are not differentiated by the backend: their backward pass is given to each
-backend by a rule (Enzyme's, and Mooncake's own). Enzyme 0.13's code for the rest of the
-network does not always keep the arrays it passes from layer to layer alive for Julia's garbage collector, on Julia
-1.12 and 1.13, and a collection while it runs can free one in use and crash Julia. With Enzyme, the collector is
-therefore off while a group of lines is differentiated, and collects after it. Mooncake gives the same gradient
-without that, but on CATMuS Medieval's lines it takes some ten times longer than Enzyme.
+\texttt{backend = AutoEnzyme()} (\nmcite{moses2020}{Moses and Churavy, 2020}), or \texttt{AutoMooncake()} with Mooncake
+loaded, calculates the gradient by automatic differentiation instead, through DifferentiationInterface. Each gives the
+gradient in its own form, which is read back into the form of the layers before it is cut down and AdamW is applied. The
+LSTMs are not differentiated by these tools: their backward pass is handed to each tool as a ready-made rule (Enzyme's,
+and Mooncake's own). On Julia 1.12 and 1.13, the code Enzyme 0.13 makes for the rest of the network does not always tell
+Julia's garbage collector that the arrays passed from layer to layer are still in use, and freeing one while it runs
+can crash Julia. With Enzyme, the garbage collector is therefore switched off while a group of lines is worked on, and
+frees memory after it. Mooncake gives the same gradient without that problem, but on CATMuS Medieval's lines it takes
+about ten times longer than Enzyme.
 
-\nmsub{What is not ported}
-Kraken's options that \fn{fine\_tune} does not have: gradient accumulation, which a larger batch gives too; and
-AdamW with Muon, which Optimisers.jl does not have. Texts written from right to left are reordered as Kraken reorders
-them (above). \texttt{ketos train -i} loads the model, trains it with PyTorch Lightning, on a
-graphics processor when there is one, saves a checkpoint after each epoch and converts the best one into a model file
-(safetensors by default, Core ML with \texttt{-{}-weights-format coreml}); \fn{fine\_tune} does the same in one
-function, on the processor's threads, and returns the best model with a report of its epochs, which \fn{save\_model}
-writes in either format.
+\nmsub{What is not carried over from Kraken}
+Two of Kraken's options are not in \fn{fine\_tune}: gradient accumulation (adding up the gradients of several batches
+before a step), which a larger batch also gives; and AdamW combined with Muon, another optimiser, which Optimisers.jl
+does not have. Texts written from right to left are put in order as Kraken does (see above). \texttt{ketos train -i}
+loads the model, trains it with PyTorch Lightning, on a graphics card when there is one, saves a copy after each epoch
+(a \emph{checkpoint}) and turns the best one into a model file (safetensors by default, Core ML with
+\texttt{-{}-weights-format coreml}). \fn{fine\_tune} does the same in one function, on the processor's threads, and
+returns the best model with a report of its epochs, which \fn{save\_model} saves in either format.
 
 \nmsection{Saving a fine-tuned model}
-\fn{save\_model} writes a recognition model in the format of the file's extension, and Kraken 7.2 and
-\fn{load\_model} read either. As \texttt{.safetensors}, Kraken 7.2's default, it writes the tensors of each layer in
-PyTorch's layout, named as Kraken names them (\texttt{<prefix>.nn.<layer>.<module>.<weight>}), with Kraken's metadata
-(\texttt{kraken\_meta}), the codec and the VGSL specification as they now are, whatever file the model was read from,
-so that a Core ML model is converted, as Kraken's \texttt{convert\_models} converts it. PyTorch keeps two biases for
-each direction of an LSTM, the input's and the recurrent's, which Seshat adds into one; they are written as they
-were read, each with half of the change of their sum, as PyTorch, which gives both the same gradient, changes each (a
-Core ML file keeps only the sum, which Kraken loads as the recurrent bias, the input bias 0). As \texttt{.mlmodel}, for
-a model read from a Core ML file, it writes that file, field by field: the weights of each layer, the number of output
-labels, the codec, the VGSL specification and Kraken's metadata, as they now are. A model saved unchanged gives that
-file again, byte for byte.
+\fn{save\_model} saves a reading model in the format its file name ends with, and both Kraken 7.2 and \fn{load\_model}
+read either format.
+\begin{itemize}
+\item \textbf{As \texttt{.safetensors}}, Kraken 7.2's default, it writes the groups of weights (\emph{tensors}) of each
+  layer laid out as PyTorch lays them out and named as Kraken names them
+  (\texttt{<prefix>.nn.<layer>.<module>.<weight>}), with Kraken's metadata (\texttt{kraken\_meta}), the alphabet and the
+  VGSL code as they now are, whatever file the model was read from. A Core ML model can thus be turned into a
+  safetensors file, as Kraken's \texttt{convert\_models} does. PyTorch keeps two biases for each direction of an LSTM,
+  one for the input and one for the memory, which Seshat adds into one. They are written as they were read, each with
+  half of the change of their sum, which is how PyTorch, giving both the same gradient, changes each. (A Core ML file
+  keeps only the sum, which Kraken loads as the memory's bias, the input's being 0.)
+\item \textbf{As \texttt{.mlmodel}}, for a model read from a Core ML file, it writes that file, field by field: the
+  weights of each layer, the number of outputs, the alphabet, the VGSL code and Kraken's metadata, as they now are. A
+  model saved unchanged gives back the very same file, byte for byte.
+\end{itemize}
 
 The model \fn{fine\_tune} returns carries the metadata Kraken gives a model it has trained: \texttt{metrics}, the
-validation accuracies of each epoch up to the best, numbered from 0; \texttt{accuracy} emptied; the image mode of the
-training lines; \texttt{legacy\_polygons} false; \texttt{model\_type} \texttt{recognition}; and the codec and VGSL
-specification, which Kraken keeps in its metadata too. The parameters of the model's earlier training
-(\texttt{hyper\_params}) are kept, with the normalisation of its texts, so that a model fine-tuned again normalises its
-texts as before. ketos, with one epoch on two Czech pages, wrote a model without them and with \texttt{metrics} empty.
+validation accuracies of each epoch up to the best, numbered from 0; \texttt{accuracy} emptied; whether the training
+lines were grey or in colour; \texttt{legacy\_polygons} false; \texttt{model\_type} \texttt{recognition}; and the
+alphabet and VGSL code, which Kraken keeps in its metadata too. The settings of the model's earlier training
+(\texttt{hyper\_params}) are kept, including the Unicode form of its texts, so that a model trained again writes its
+texts as before. Kraken, trained for one epoch on two Czech pages, wrote a model without them, and with \texttt{metrics}
+empty.
 
 \nmsection{Models of other kinds}
-\fn{recognize}, \fn{fine\_tune} and \fn{segment} work with any model that implements Seshat's interface.
-Kraken's models, from either of its formats, are \fn{LineRecognizer} and \fn{BaselineSegmenter}.
+\fn{recognize}, \fn{fine\_tune} and \fn{segment} work with any model that answers a short list of questions Seshat asks
+of it (its \emph{interface}). Kraken's models, in either of its formats, are \fn{LineRecognizer} and
+\fn{BaselineSegmenter}.
 
 \begin{valuetable}{@{}P{38mm} L@{}}
 Function & What the model provides \\ \midrule
-\multicolumn{2}{@{}l}{\fn{AbstractRecognizer}} \\
-\fn{line\_image} & The cut line image prepared as the model reads it, or \fn{nothing} for a line it cannot read \\
+\multicolumn{2}{@{}l}{\fn{AbstractRecognizer} (a reading model)} \\
+\fn{line\_image} & The line image cut out and prepared as the model reads it, or \fn{nothing} for a line it cannot read \\
 \fn{network\_input} & That image as its network takes it, a matrix (height, width) \\
-\fn{network\_output} & The network's probability of each label at each step along the line \\
+\fn{network\_output} & How likely each output of the network is at each point along the line \\
 \fn{decode} & The characters read from that output (greedy CTC decoding for a Kraken model) \\
-\fn{labels}, \fn{network\_layers}, \fn{with\_layers} & For training: the output labels, the layers of the network with their weights, and the model with new layers and labels \\
-\fn{record\_training}, \fn{default\_normalization} & Optional: the record of a training in the model, and the normalisation of its texts \\
-\fn{save\_model} & A writer \\
-\multicolumn{2}{@{}l}{\fn{AbstractSegmenter}} \\
+\fn{labels}, \fn{network\_layers}, \fn{with\_layers} & For training: the outputs and the characters they stand for, the layers of the network with their weights, and the model with new layers and outputs \\
+\fn{record\_training}, \fn{default\_normalization} & Optional: the record of a training kept in the model, and the Unicode form of its texts \\
+\fn{save\_model} & A way to save it \\
+\multicolumn{2}{@{}l}{\fn{AbstractSegmenter} (a line-finding model)} \\
 \fn{segmentation\_input} & The page prepared for the network \\
 \fn{network\_output} & The network's output on it \\
-\fn{segment\_output} & The lines and regions of the page read from that output \\
+\fn{segment\_output} & The lines and blocks of text of the page, read from that output \\
 \end{valuetable}
 
-\fn{fine\_tune} trains with the CTC loss. Each layer computes its forward pass in training and, for Seshat's own
+\fn{fine\_tune} trains with the CTC loss. Each layer calculates its forward pass in training and, for Seshat's own
 backward pass, its backward pass; a model whose layers have no backward pass of their own is trained with Enzyme or
 Mooncake (\fn{backend}).
 
 \nmsection{How it was checked}
-A port is faithful when it gives what the original gives on the same input. On 27 November 2026, recognition and
-segmentation were run in Julia and in Kraken on the test set of the ICDAR 2026 Competition on Multilingual Medieval
-Handwriting Recognition (\nmcite{clerice2026}{Clérice and Kiessling, 2026}). On 28 November 2026 the loss, its
-gradient and two steps of training were compared with PyTorch on two lines of a drawn page, and a model saved by
-Seshat was read by Kraken.
+A rewrite is faithful when it gives what the original gives on the same input. On 27 November 2026, finding the lines
+and reading them were run both in Julia and in Kraken on the test pages of the ICDAR 2026 Competition on Multilingual
+Medieval Handwriting Recognition (\nmcite{clerice2026}{Clérice and Kiessling, 2026}). On 28 November 2026, the measure
+of mistakes (the loss), its gradient and two steps of training were compared with PyTorch on two lines of a page drawn
+for the test, and a model saved by Seshat was read by Kraken.
 \begin{valuetable}{@{}P{25mm} L@{}}
- & The comparison \\ \midrule
-Data & The 91 pages of the test set, in French, Latin, Spanish, Occitan and Czech, with their 7,059 lines in ALTO files; and a page drawn with two lines of Latin, one with a straight baseline and one with a bent one \\
-Model & CATMuS Medieval 1.6.2 and Kraken's default segmentation model, the same files in both \\
+ & What was compared \\ \midrule
+Data & The 91 test pages, in French, Latin, Spanish, Occitan and Czech, with their 7,059 lines in ALTO files; and a page drawn with two lines of Latin, one with a straight baseline and one with a bent one \\
+Models & CATMuS Medieval 1.6.2 and Kraken's default line-finding model, the same files in both \\
 Reference & Kraken 7.2 on PyTorch 2.14.0, Pillow 13.0.0, NumPy 2.4.6, SciPy 1.16.3, scikit-image 0.26.0 and Shapely 2.1.2, with one thread for PyTorch; the training step as Kraken 7.2 writes it, with PyTorch's \texttt{AdamW} \\
 Julia & Julia 1.13.3 (1.13.4 for the gradient and the steps of AdamW), NNlib.jl 0.9.61, Enzyme.jl 0.13.221, Optimisers.jl 0.4.13 and LibGEOS.jl 0.9.6, on an Apple M4 \\
 \end{valuetable}
 
 \vspace{4pt}
 \begin{valuetable}{@{}P{38mm} L@{}}
-What & The result \\ \midrule
-Page files & \fn{read\_page} gives all 7,059 lines the same id, baseline, outline and transcription as \texttt{XMLPage} \\
-Line images & On the 706 lines whose images Kraken saved, the same cut line and the same network input, to the pixel \\
-Text & \fn{recognize} reads the same text as Kraken's \texttt{rpred} on all 7,059 lines, the one line Kraken leaves empty included; 1,152 seconds on 8 threads \\
-Segmentation & From the 91 page images, the same 6,924 lines as \texttt{blla.segment}, with the same baselines, outlines, regions and reading order, to the pixel \\
-Loss and gradient & On the two drawn lines as one batch, the loss 18.6386299 against PyTorch's 18.6385670, a relative 0.0000034, and the gradient of each of CATMuS Medieval's 34 weight tensors within a few millionths of its largest value (0.0000037 for the median tensor), 0.000030 in the first convolution, which sums over every pixel of the lines: by the backward pass written by hand, by Enzyme and by Mooncake alike \\
-Two steps of AdamW & On the two lines one after the other, with a weight decay of 0.01: the norms of the gradients before clipping 197.0978 and 350.3734 (350.3733 with Enzyme), against PyTorch's 197.0919 and 350.3677; the change of every weight within 0.00012 of the largest change of its tensor (0.00015 with Enzyme) \\
-Saving & CATMuS Medieval saved unchanged: its file, byte for byte. Saved with two labels added and every weight changed: read back by Kraken with the same codec, specification and metadata, and both drawn lines read as Seshat reads them, the probabilities within 0.0000016 \\
+What & How close \\ \midrule
+Page files & \fn{read\_page} gives all 7,059 lines the same identifier, baseline, outline and transcription as Kraken's \texttt{XMLPage} \\
+Line images & On the 706 lines whose images Kraken saved, the same line cut out and the same input to the network, to the pixel \\
+Text & \fn{recognize} reads the same text as Kraken's \texttt{rpred} on all 7,059 lines, including the one line Kraken leaves empty; 1,152 seconds on 8 threads \\
+Finding the lines & From the 91 page images, the same 6,924 lines as \texttt{blla.segment}, with the same baselines, outlines, blocks and reading order, to the pixel \\
+Loss and gradient & On the two drawn lines, as one batch: the loss 18.6386299 against PyTorch's 18.6385670, a difference of 0.0000034 of its size; the gradient of each of CATMuS Medieval's 34 groups of weights within a few millionths of its largest value (0.0000037 for the middle one), and 0.000030 in the first convolution, which adds up over every pixel of the lines. The same holds for the backward pass written by hand, for Enzyme and for Mooncake \\
+Two steps of AdamW & On the two lines, one step after the other, with a weight decay of 0.01: the lengths (norms) of the gradients before they are cut down, 197.0978 and 350.3734 (350.3733 with Enzyme), against PyTorch's 197.0919 and 350.3677; the change of every weight within 0.00012 of the largest change in its group (0.00015 with Enzyme) \\
+Saving & CATMuS Medieval saved unchanged: its own file, byte for byte. Saved with two outputs added and every weight changed: read back by Kraken with the same alphabet, VGSL code and metadata, and both drawn lines read as Seshat reads them, the probabilities within 0.0000016 \\
 \end{valuetable}
 
-The package's tests compare Seshat with values that Pillow 13 and Kraken 7.2 computed: polygon masks, Lanczos
-scaling, the reading of ALTO and PAGE files, the lines of a small drawn page, cut, prepared and read, the CTC loss of
-Kraken's training on those lines, its gradient and two steps of training, the gradient of a small network with group
-normalisation that Kraken built, the segmentation model's network on that page, and the lines, regions and ALTO file Kraken makes from
-drawn maps that stand in for the network's. They also save a model unchanged and changed, and read it back. With
-\texttt{HISTORICALATR\_TEST\_BACKENDS=true}, the gradients by Enzyme and Mooncake are tested against PyTorch's too.
+The package's tests compare Seshat with values calculated by Pillow 13 and Kraken 7.2: the masks cut along outlines,
+Lanczos scaling, the reading of ALTO and PAGE files, the lines of a small drawn page, cut out, prepared and read, the
+CTC loss of Kraken's training on those lines, its gradient and two steps of training, the gradient of a small network
+with group normalisation that Kraken built, the line-finding network on that page, and the lines, blocks and ALTO file
+that Kraken makes from drawn maps standing in for the network's. They also save a model, unchanged and changed, and read
+it back. With \texttt{SESHAT\_TEST\_BACKENDS=true}, the gradients by Enzyme and Mooncake are tested against
+PyTorch's too.
 
-\nmsub{The character error rate of CATMuS Medieval on the test set}
-Since \fn{recognize} reads the same text as Kraken, it scores as Kraken does. Scored as the competition scores, the
-truth of each line its words joined by single spaces, in NFD, pooled over the lines of each language:
+\nmsub{The character error rate of CATMuS Medieval on the test pages}
+Since \fn{recognize} reads the same text as Kraken, it scores as Kraken does. Scored as the competition scores (the
+transcription of each line with its words joined by single spaces, in NFD, the lines of each language counted
+together):
 \begin{valuetable}{@{}L >{\raggedleft\arraybackslash}p{30mm} >{\raggedleft\arraybackslash}p{30mm}@{}}
 Language & Character error rate & Word error rate \\ \midrule
 French & 3.98\% & 17.63\% \\
@@ -743,135 +874,141 @@ Latin & 12.92\% & 43.40\% \\
 Spanish & 10.97\% & 35.70\% \\
 Occitan & 7.92\% & 36.84\% \\
 Czech & 25.92\% & 78.98\% \\ \midrule
-Task 1, the mean of French, Latin and Spanish & 9.29\% & 32.24\% \\
+Task 1, the average of French, Latin and Spanish & 9.29\% & 32.24\% \\
 Task 1, as the competition publishes Kraken's & 9.30\% & 32.24\% \\
 \end{valuetable}
 
 \nmsub{What the check does not cover}
 \begin{itemize}
-\item \textbf{Other processors.} The images and outlines follow the arithmetic of Pillow, NumPy and GEOS as compiled
-  for Apple silicon. Kraken on a machine whose Pillow does not fuse products and sums can differ from Seshat by
-  one grey level at a few pixels on an outline's edge.
-\item \textbf{Other versions of GEOS.} The outlines and regions were compared with GEOS 3.13.1, the version Shapely 2.1
-  is built with. Seshat.jl takes the GEOS of the Julia environment it is installed in. With GEOS 3.15.0, on the
-  same 91 pages, the lines and baselines are Kraken's, but only 2 of the 6,924 outlines and the regions of only 10 of the 91 pages.
-\item \textbf{Other models.} Recognition was compared with CATMuS Medieval and segmentation with Kraken's default segmentation model. The gradient
-  of group normalisation was compared on a small network that Kraken built, not on a trained model with it.
+\item \textbf{Other processors.} The images and outlines follow the arithmetic of Pillow, NumPy and GEOS as built for
+  Apple's processors. Kraken on a computer whose Pillow rounds multiplications and additions separately can differ from
+  Seshat by one shade of grey at a few pixels on the edge of an outline.
+\item \textbf{Other versions of GEOS.} The outlines and blocks were compared with GEOS 3.13.1, the version Shapely 2.1
+  is built with. Seshat.jl uses the GEOS of the Julia environment it is installed in. With GEOS 3.15.0, on the same 91
+  pages, the lines and baselines are Kraken's, but 2 of the 6,924 outlines, and the blocks of 10 of the 91 pages, differ
+  slightly.
+\item \textbf{Other models.} Reading was compared with CATMuS Medieval, and finding the lines with Kraken's default
+  line-finding model. The gradient of group normalisation was compared on a small network that Kraken built, not on a
+  trained model that has it.
 \item \textbf{Whole trainings.} The gradient and two steps of AdamW were compared with PyTorch, not a whole training:
-  the shuffling, the dropout masks and the new labels' weights are drawn by Julia's generator, not PyTorch's, so a
-  training does not follow ketos's step for step.
+  the shuffling, the dropout and the weights of new outputs are drawn by Julia's random generator, not PyTorch's, so a
+  training does not follow Kraken's step for step.
 \end{itemize}
 
-\nmsection{Printed text: Newton's Principia}
-Early printed books are read as manuscripts are, line by line. The first edition of Newton's \emph{Principia}
-(\nmcite{newton1687}{Newton, 1687}), in Latin, in roman and italic type, with the long s, æ and œ, the abbreviation q;
-for \emph{-que}, woodcut diagrams with lettered points set into the text and mathematics in the line, is read with
-CATMuS-Print (Large), a Kraken model of printed books of the 16th to the 21st century (\nmcite{gabay2024}{Gabay and
-Clérice, 2024}), whose layers, with group normalisations after its convolutions, Seshat reads and trains. The
-page images are the Internet Archive's scan of the Boston Public Library's copy; the text, the keyboarded edition of
-EEBO-TCP (A52251, CC0), transcribed from another copy, which writes s for ſ, ae for æ and oe for œ, keeps the hyphens
-at the ends of lines but not the line breaks, and leaves out the running heads, catchwords and signatures.
+\nmsection{Printed books: Newton's Principia}
+Early printed books are read the same way as manuscripts, line by line. The first edition of Newton's
+\emph{Principia} (\nmcite{newton1687}{Newton, 1687}) is in Latin, in roman and italic type. It uses the long s, æ and
+œ, and q; as a short form of \emph{-que}; it has woodcut diagrams set into the text, with points labelled by letters,
+and mathematics within the lines. It is read with CATMuS-Print (Large), a Kraken model of printed books of the 16th to
+the 21st century (\nmcite{gabay2024}{Gabay and Clérice, 2024}), whose layers, with group normalisations after its
+convolutions, Seshat reads and trains. The page images are the Internet Archive's scan of the Boston Public Library's
+copy. The text is the typed edition of EEBO-TCP (A52251, CC0), typed from another copy. It writes s for ſ, ae for æ and
+oe for œ, keeps the hyphens at the ends of lines but not the line breaks, and leaves out the running heads, catchwords
+and printer's marks.
 
 \nmsub{Reading}
-On six pages (6, 9, 37, 57, 141 and 176), Seshat reads all 229 lines that Kraken 7.2 found with its default segmentation model as Kraken
-reads them, the same text on every line, with CATMuS-Print and with two other models, McCATMuS (\nmcite{chague2024}{Chagué, 2024}) and CATMuS Medieval.
-Against TCP's text, the lines of each page joined in reading order and both texts folded to TCP's conventions,
-CATMuS-Print reads the text lines of the four plain pages with a character error rate of 0.54\% (word error rate
-4.00\%), McCATMuS with 2.34\% and CATMuS Medieval with 5.43\%. None writes the long s: CATMuS-Print normalises its
-texts with NFKD, which turns ſ into s. On the page of mathematics, the segmentation model cuts stacked fractions and exponents into
-fragments, and every model is near 30\%.
+On six pages (6, 9, 37, 57, 141 and 176), Seshat reads all 229 lines that Kraken 7.2 found with its default
+line-finding model exactly as Kraken reads them, with the same text on every line, with CATMuS-Print and with two other
+models, McCATMuS (\nmcite{chague2024}{Chagué, 2024}) and CATMuS Medieval. They were compared with TCP's text, the lines
+of each page joined in reading order and both texts written in TCP's way. On the lines of text of the four plain pages,
+CATMuS-Print has a character error rate of 0.54\% (word error rate 4.00\%), McCATMuS 2.34\% and CATMuS Medieval 5.43\%.
+None writes the long s: CATMuS-Print writes its texts in a Unicode form (NFKD) that turns ſ into s. On the page of
+mathematics, the line-finding model cuts fractions and powers, which are stacked above one another, into pieces, and
+every model is near 30\%.
 
-\nmsub{Ground truth and fine-tuning}
-TCP's text of each page was cut into the page's lines by \fn{align\_text}, with CATMuS-Print's readings, the
-default equivalents and \texttt{restore = "æÆ"}, and written into its ALTO file by \fn{write\_texts}. With
-\texttt{exclude}, the lines were left out whose text has a superscript, which TCP puts in the line, or TCP's mark of a
-punctuation mark it could not make out. Twenty pages were split before any result: 14 for training (427 lines, 25,148 characters), 3 for
-validation (94 lines) and 3 held out (pages 9, 306 and 478), with the diagram of page 37 and the mathematics of page
-141 for measuring only. \fn{fine\_tune} trained CATMuS-Print with batches of 8 lines, AdamW at a learning rate of
-0.001, early stopping after 10 epochs without a better one and new characters added (\texttt{resize = :union}), on 8
-threads of an Apple M4:
+\nmsub{Ground truth and training further}
+TCP's text of each page was cut into the page's lines by \fn{align\_text}, using CATMuS-Print's readings, the default
+list of characters written differently, and \texttt{restore = "æÆ"}, and written into the page's ALTO file by
+\fn{write\_texts}. With \texttt{exclude}, the lines were left out whose text has a raised number, which TCP puts within
+the line, or TCP's mark for a punctuation mark its typists could not make out. Twenty pages were divided up before any
+result was seen: 14 for training (427 lines, 25,148 characters), 3 for validation (94 lines) and 3 kept back for the
+final test (pages 9, 306 and 478), with the diagram of page 37 and the mathematics of page 141 used only for measuring.
+\fn{fine\_tune} trained CATMuS-Print with batches of 8 lines, AdamW with a learning rate of 0.001, stopping after 10
+epochs without improvement, and new characters added (\texttt{resize = :union}), on 8 threads of an Apple M4:
 
 \begin{valuetable}{@{}L >{\raggedleft\arraybackslash}p{18mm} >{\raggedleft\arraybackslash}p{18mm} >{\raggedleft\arraybackslash}p{18mm} >{\raggedleft\arraybackslash}p{18mm}@{}}
 Lines & CER before & CER after & WER before & WER after \\ \midrule
-Held out, pages 9, 306, 478 (95 lines) & 1.30\% & 0.29\% & 8.43\% & 1.98\% \\
+Kept back, pages 9, 306, 478 (95 lines) & 1.30\% & 0.29\% & 8.43\% & 1.98\% \\
 Diagram, page 37 (27 lines) & 1.44\% & 0.33\% & 9.68\% & 1.94\% \\
 Mathematics, page 141 (13 lines) & 3.04\% & 2.58\% & 17.14\% & 16.19\% \\
 \end{valuetable}
 
-One character the model had no label for, $\times$, was added. The best epoch was the first, with a validation
-character error rate of 0.29\% (word error rate 1.88\%); training stopped after 10 more without a better one, in
-0.44 hours. The rates are those of the lines kept, the same before and after, against TCP's text in the model's
-normalisation; the lines the alignment leaves out, the hardest, are not among them. The model learns TCP's
-conventions where they are not the page's, such as s for ſ.
-Saved by \fn{save\_model} as a Core ML file, the fine-tuned model is read by Kraken 7.2, with its 221 characters
-and the metadata of its training, and Kraken reads the 191 lines that Kraken's default segmentation model finds on pages 9, 37, 141, 306 and 478
-with the same text as Seshat, on every line.
+One character the model had no output for, $\times$, was added. The best epoch was the first, with a character error
+rate of 0.29\% on the validation lines (word error rate 1.88\%); training stopped after 10 more epochs without
+improvement, after 0.44 hours. The rates are those of the lines kept, the same lines before and after, against TCP's
+text written in the model's Unicode form. The lines \fn{align\_text} leaves out, the hardest ones, are not counted.
+Where TCP's way of writing differs from the page, the model learns TCP's, such as s for ſ. Saved by \fn{save\_model} as
+a Core ML file, the trained model is read by Kraken 7.2, with its 221 characters and the metadata of its training, and
+Kraken reads the 191 lines that its default line-finding model finds on pages 9, 37, 141, 306 and 478 with the same
+text as Seshat, on every line.
 
 \nmsection{Glossary}
 {\small
 \begin{description}[leftmargin=0pt, itemsep=2pt, parsep=0pt, font=\bfseries]
-\item[Activation] The function applied to each value a layer computes, such as ReLU, which keeps a positive value and sets a negative one to zero; each convolution of CATMuS Medieval is followed by ReLU.
-\item[AdamW] The optimiser of fine-tuning: the step of Adam (\nmcite{kingma2015}{Kingma and Ba (2015)}), scaled for each weight by running averages of its gradients and of their squares, with a weight decay applied to the weights directly (\nmcite{loshchilov2019}{Loshchilov and Hutter (2019)}).
-\item[ALTO] Analyzed Layout and Text Object, an XML schema for the text read on a digitised page and its layout: the page, its blocks, lines and words, each with its place on the image. It was made in the European project METAe and is kept by an editorial board with the Library of Congress; libraries use it for the text of the pages they digitise. Seshat.jl reads and writes ALTO with its coordinates in pixels.
-\item[Architecture] The layers of a neural network, their kinds, sizes and order, before any training; Kraken writes it in VGSL. Two models of one architecture differ only in their weights.
-\item[Automatic differentiation] The computation of the gradient of a function by the computer, from the code that computes the function. Enzyme and Mooncake do it in Julia (\nmcite{moses2020}{Moses and Churavy (2020)}); Seshat.jl computes the gradient by default with a backward pass written for each of its layers.
-\item[Automatic text recognition (ATR)] The reading of the text in images by computer. Optical character recognition (OCR) is the older name, first for printed text, and handwritten text recognition (HTR) the name for handwriting; ATR covers both.
-\item[Baseline] The line on which the letters of a text line stand, below which only descenders, such as those of p and q, reach; given as a few points on the page image.
-\item[Baseline layout analysis] Segmentation that finds each text line by its baseline first, and then its outline (\nmcite{kiessling2020}{Kiessling (2020)}). Kraken's code for it is \texttt{blla.py}, after which the file of its default segmentation model, \texttt{blla.mlmodel}, is named.
-\item[Batch] The lines on which fine-tuning computes the loss and its gradient before each change to the weights.
-\item[Bidirectional LSTM] Two LSTM layers over the same sequence, one reading it forwards and one backwards, their outputs side by side, so that each step sees what comes before it and after it. CATMuS Medieval has three, along the width of the line.
-\item[Blank] The label of CTC that stands for no character at a step; label 0 of a Kraken recognition model.
-\item[BLAS] Basic Linear Algebra Subprograms, the standard library of products of vectors and matrices, which Julia calls for its products of matrices.
-\item[CATMuS] Consistent Approaches to Transcribing ManuScripts: shared guidelines for transcribing manuscripts in Latin script, datasets transcribed by them (\nmcite{clerice2024}{Clérice et al. (2024)}), and recognition models trained on these, such as CATMuS Medieval (\nmcite{pinche2026}{Pinche et al. (2026)}).
-\item[Character error rate (CER)] The number of characters to insert, delete or replace to turn the text read into the ground truth, their edit or Levenshtein distance, divided by the number of characters of the ground truth.
-\item[Codec] A recognition model's alphabet: the text that each label of the network's output stands for.
-\item[Confidence] The probability that the recognition model gives to the character it reads, at the step where it reads it.
-\item[Convolution] A layer that slides small filters over an image, each giving at every position how closely the pixels under it match its pattern, such as a stroke or a curve. A network of such layers is a convolutional neural network (CNN); the first layers of both models the Transcription panel runs are convolutions.
-\item[Core ML] Apple's file format for trained models, \texttt{.mlmodel}, Kraken's format for models until safetensors became its default, which it still reads and writes.
-\item[CTC] Connectionist temporal classification, a loss for training a network to read a sequence, such as a line, without knowing where each character lies in it: the network gives at each step a probability for each label and for the blank, and the loss counts every way of placing the transcription along the steps (\nmcite{graves2006}{Graves et al. (2006)}).
-\item[Dropout] In training, a layer that sets values, or whole channels, to zero at random, so that the network does not rely on any one of them; it changes nothing when the model reads.
-\item[Epoch] One pass of training over all the training lines.
-\item[eScriptorium] An open-source web platform for transcribing documents, from the École Pratique des Hautes Études in Paris, which segments and reads pages with Kraken and exports ALTO and PAGE files.
-\item[Fine-tuning] The training of a model already trained, on new lines, such as a few transcribed pages of one manuscript, from its weights rather than from random ones: \texttt{ketos train -i} in Kraken, \texttt{fine\_tune} in Seshat.jl.
+\item[Activation] A simple function applied to every number a layer gives, such as ReLU, which keeps a positive number and turns a negative one into zero. Each convolution of CATMuS Medieval is followed by ReLU.
+\item[AdamW] The default rule for changing the weights in fine-tuning. It is Adam (\nmcite{kingma2015}{Kingma and Ba (2015)}), which sizes the step of each weight by the running averages of its recent gradients and of their squares, with a slight pull of every weight towards zero (\emph{weight decay}) applied separately (\nmcite{loshchilov2019}{Loshchilov and Hutter (2019)}).
+\item[ALTO] Analyzed Layout and Text Object, a standard file format (in XML) for the text of a digitised page and where it lies: the page, its blocks, lines and words, each with its place on the image. It was made in the European project METAe and is kept by a board with the Library of Congress; libraries use it for the text of the pages they digitise. Seshat.jl reads and writes ALTO with its positions in pixels.
+\item[Architecture] The design of a neural network: its layers, their kinds, sizes and order, before any training. Kraken writes it in VGSL. Two models with the same architecture differ only in their weights.
+\item[Automatic differentiation] Working out a gradient by computer, directly from the code that calculates the function. Enzyme and Mooncake do it in Julia (\nmcite{moses2020}{Moses and Churavy (2020)}); by default, Seshat.jl uses a backward pass written by hand for each of its layers instead.
+\item[Automatic text recognition (ATR)] Reading the text in images by computer. Optical character recognition (OCR) is the older name, first used for printed text, and handwritten text recognition (HTR) the name for handwriting; ATR covers both.
+\item[Baseline] The line the letters of a line of text sit on; only the tails of letters such as p and q go below it. It is given as a few points on the page image.
+\item[Baseline layout analysis] Finding each line of text by its baseline first, and then its outline (\nmcite{kiessling2020}{Kiessling (2020)}). Kraken's code for it is \texttt{blla.py}, after which the file of its default line-finding model, \texttt{blla.mlmodel}, is named.
+\item[Batch] The group of lines on which fine-tuning measures the mistakes and their gradient before each change to the weights.
+\item[Bidirectional LSTM] Two LSTMs reading the same sequence, one forwards and one backwards, their results side by side, so that each point sees what comes before it and after it. CATMuS Medieval has three, reading along the line.
+\item[Blank] The output of a reading model that means ``no character here''; output 0 of a Kraken reading model.
+\item[BLAS] Basic Linear Algebra Subprograms, the standard fast library for multiplying vectors and matrices, which Julia uses for its multiplications of matrices.
+\item[CATMuS] Consistent Approaches to Transcribing ManuScripts: shared rules for transcribing manuscripts in the Latin alphabet, collections of pages transcribed by them (\nmcite{clerice2024}{Clérice et al. (2024)}), and reading models trained on these, such as CATMuS Medieval (\nmcite{pinche2026}{Pinche et al. (2026)}).
+\item[Character error rate (CER)] The number of characters to add, remove or change to turn the text read into the ground truth (their \emph{edit} or \emph{Levenshtein distance}), divided by the number of characters of the ground truth.
+\item[Codec] Kraken's word for a reading model's alphabet: the character each of the network's outputs stands for.
+\item[Confidence] How likely the reading model thinks the character it reads is, at the point where it reads it.
+\item[Convolution] A layer that slides small filters over an image, each saying, at every position, how closely the pixels under it match its pattern, such as a stroke or a curve. A network of such layers is a convolutional neural network (CNN); the first layers of both Kraken's line-finding model and its reading models are convolutions.
+\item[Core ML] Apple's file format for trained models, \texttt{.mlmodel}. It was Kraken's format for models until safetensors became its default, and Kraken still reads and writes it.
+\item[CTC] Connectionist temporal classification, a way of training a network to read a sequence, such as a line, without being told where each character lies in it. At each point the network gives a probability for each character and for the blank, and the measure of mistakes adds up every way the transcription could be laid along the line (\nmcite{graves2006}{Graves et al. (2006)}).
+\item[Dropout] In training, a layer that switches off numbers, or whole channels, at random, so that the network does not lean on any one of them. It changes nothing when the model reads.
+\item[Epoch] One pass of training through all the training lines.
+\item[eScriptorium] A free web platform for transcribing documents, from the École Pratique des Hautes Études in Paris, which finds and reads the lines of pages with Kraken and saves ALTO and PAGE files.
+\item[Fine-tuning] Training a model that is already trained a little further, on new lines, such as a few transcribed pages of one manuscript, starting from its weights rather than from random ones: \texttt{ketos train -i} in Kraken, \texttt{fine\_tune} in Seshat.jl.
 \item[GEOS] A library of plane geometry, written in C++, which Kraken calls through Shapely and Seshat.jl through LibGEOS.jl, for the outlines of the lines.
-\item[Gradient] How fast the loss changes with each weight, which says in which direction to change the weights to lower the loss; fine-tuning computes it with a backward pass through the layers, from the last to the first.
-\item[Graphematic transcription] A transcription of the letters and signs as they are written, abbreviations not expanded, each mark a character of its own, as the CATMuS guidelines transcribe.
-\item[Greedy decoding] The reading of the network's output by taking at each step the label of highest probability, merging repeats and leaving out blanks.
+\item[Gradient] How much the measure of mistakes (the loss) changes with each weight, which says in which direction to change the weights to make fewer mistakes. Fine-tuning works it out with a backward pass through the layers, from the last to the first.
+\item[Graphematic transcription] A transcription of the letters and signs exactly as they are written, short forms not written out and each mark a character of its own, as the CATMuS rules transcribe.
+\item[Greedy decoding] Turning the network's output into text by taking, at each point, the most likely output, merging repeats and leaving out blanks.
 \item[Ground truth] The transcription of a page's lines, checked by people, on which a model is trained or against which it is measured; usually in ALTO or PAGE files, with the baseline and outline of each line.
-\item[Group normalisation] A layer that rescales the channels of an image, in groups, to a mean of 0 and a variance of 1, and then by factors learned in training; Kraken's default segmentation model has six.
+\item[Group normalisation] A layer that rescales the channels of an image, in groups, to an average of 0 and a spread (variance) of 1, and then by factors learnt in training. Kraken's default line-finding model has six.
 \item[ketos] Kraken's command-line program for training, fine-tuning and testing models.
-\item[Kraken] An open-source program, in Python on PyTorch, for the automatic text recognition of historical documents and of scripts other than Latin (\nmcite{kiessling2019}{Kiessling (2019)}): it segments pages, reads their lines with recognition models, and trains models with ketos. Seshat.jl follows its version 7.2.
-\item[Kraken's default segmentation model] The trained network with which Kraken finds text lines unless it is given another; its file, \texttt{blla.mlmodel} (5 MB), is published with Kraken under the Apache 2.0 licence.
-\item[Label] One of the outputs of a recognition network at each step, standing for a character of the codec, or for the blank.
-\item[Lanczos filtering] A way of resizing an image in which each new pixel is computed from the old pixels around it; Kraken scales the line images with Pillow's, and Seshat.jl computes it as Pillow does.
-\item[Layer] One stage of a neural network, such as a convolution or an LSTM, which computes its output from the output of the stage before it.
-\item[Learning rate] How far the weights move at each step of training, in the direction the optimiser gives.
-\item[Line image] The image of one text line, cut out of the page along its outline, straightened along its baseline and scaled to the height the recognition model reads, 120 pixels for CATMuS Medieval.
-\item[Loss] A number that measures how far a network's output is from the ground truth; training changes the weights to lower it. Recognition models are trained with the CTC loss.
-\item[LSTM] Long short-term memory, a recurrent layer that reads a sequence one step at a time and keeps a memory, which gates decide, at each step, to keep, to forget or to add to (\nmcite{hochreiter1997}{Hochreiter and Schmidhuber (1997)}). In a recognition model, it lets the reading at one column of a line use what lies in the columns around it.
-\item[Max-pooling] A layer that keeps the largest value in each small window of an image; over windows of 2 by 2, it halves the height and the width.
-\item[METS] Metadata Encoding and Transmission Standard, an XML schema, kept with the Library of Congress, that describes a digitised object, such as a manuscript or a book, as a whole: its files, such as the images of its pages and their ALTO files, their order, and its descriptive and structural metadata. Libraries often deliver METS and ALTO together.
-\item[Model] A trained neural network: its architecture, its weights and, for recognition, its codec, saved together in a model file, \texttt{.mlmodel} or \texttt{.safetensors}.
-\item[NFD] Unicode's Normalization Form D, decomposed: a letter with a mark, such as ā, is written as the letter followed by the combining mark. CATMuS Medieval reads in NFD.
+\item[Kraken] A free program, in Python on PyTorch, for reading historical documents, and scripts other than Latin, automatically (\nmcite{kiessling2019}{Kiessling (2019)}). It finds the lines of pages, reads them with reading models, and trains models with ketos. Seshat.jl follows its version 7.2.
+\item[Kraken's default line-finding model] The trained network with which Kraken finds lines of text unless it is given another (its default \emph{segmentation} model). Its file, \texttt{blla.mlmodel} (5 MB), is published with Kraken under the Apache 2.0 licence.
+\item[Label] One of the outputs of a reading network at each point, standing for a character of the alphabet, or for the blank.
+\item[Lanczos filtering] A way of resizing an image in which each new pixel is calculated from the old pixels around it. Kraken scales the line images with Pillow's, and Seshat.jl calculates it as Pillow does.
+\item[Layer] One stage of a neural network, such as a convolution or an LSTM, which calculates its result from the result of the stage before it.
+\item[Learning rate] How far the weights move at each step of training, in the direction the optimiser chooses.
+\item[Line image] The image of one line of text, cut out of the page along its outline, straightened along its baseline and scaled to the height the reading model takes, 120 pixels for CATMuS Medieval.
+\item[Loss] A number that measures how far a network's output is from the ground truth; training changes the weights to make it smaller. Reading models are trained with the CTC loss.
+\item[LSTM] Long short-term memory, a layer that reads a sequence one point at a time and keeps a memory; at each point, small switches (\emph{gates}) decide what to keep, what to forget and what to add (\nmcite{hochreiter1997}{Hochreiter and Schmidhuber (1997)}). In a reading model, it lets the reading of one column of a line use what lies in the columns around it.
+\item[Max pooling] A layer that keeps the largest number in each small square of an image; over squares of 2 by 2, it halves the height and the width.
+\item[Metadata] Information stored with a model's weights about the model: for example, the Unicode form of its texts, the kind of lines it reads and its best accuracy in training.
+\item[METS] Metadata Encoding and Transmission Standard, a file format (in XML), kept with the Library of Congress, that describes a digitised object, such as a manuscript or a book, as a whole: its files, such as the images of its pages and their ALTO files, their order, and what is known about it. Libraries often deliver METS and ALTO together.
+\item[Model] A trained neural network: its architecture, its weights and, for reading, its alphabet, saved together in a model file, \texttt{.mlmodel} or \texttt{.safetensors}.
+\item[NFC] One of Unicode's two ways of storing a letter with an accent (\emph{Normalization Form C}, ``composed''): as one character where Unicode has one, such as ā, and as the letter followed by the accent where it has none.
+\item[NFD] The other way (\emph{Normalization Form D}, ``decomposed''): a letter with an accent, such as ā, is always stored as the letter followed by the accent. CATMuS Medieval reads in NFD.
 \item[NNlib.jl] Julia's library of neural-network functions, among them convolutions, pooling and activations, on which Flux.jl and Lux.jl are built.
-\item[Outline] The polygon around a text line that holds its letters, with their ascenders and descenders; the boundary polygon of ALTO and PAGE.
-\item[PAGE] Page Analysis and Ground-Truth Elements, an XML format for the layout and text of a page image, its regions, lines, words and characters, their reading order and their ground truth, made at the PRImA laboratory of the University of Salford (\nmcite{pletschacher2010}{Pletschacher and Antonacopoulos (2010)}).
-\item[Pillow] Python's library for reading and changing images, with which Kraken cuts and scales the line images.
+\item[Outline] The shape drawn around a line of text that holds its letters, with their tops and tails; the \emph{boundary polygon} of ALTO and PAGE.
+\item[PAGE] Page Analysis and Ground-Truth Elements, a file format (in XML) for the layout and text of a page image, its blocks, lines, words and characters, their reading order and their ground truth, made at the PRImA laboratory of the University of Salford (\nmcite{pletschacher2010}{Pletschacher and Antonacopoulos (2010)}).
+\item[Pillow] Python's library for reading and changing images, with which Kraken cuts out and scales the line images.
 \item[PyTorch] The Python library for neural networks on which Kraken builds, runs and trains its models.
-\item[Reading order] The order in which the lines and regions of a page are read, such as the left column before the right one.
-\item[Recognition] The second step of automatic text recognition: the reading of the text of each line image, by a recognition model such as CATMuS Medieval.
-\item[Rubrication] The writing of words in red ink, by the scribe or a rubricator: a running title, the start of a chapter or section, the name of an authority cited.
-\item[safetensors] A file format for the numbers of a model, from Hugging Face, which holds data only and runs no code when it is read; Kraken 7.2's default format, \texttt{.safetensors}.
-\item[Segmentation] The first step of automatic text recognition: finding the text lines of a page image, the baseline and outline of each, the text regions and the reading order; also called layout analysis.
-\item[Softmax] The function that turns the scores of the labels at a step into probabilities that add up to one.
-\item[Step] A column of the network's output along a line: CATMuS Medieval gives one for every 8 columns of pixels of the line image, each with a probability for every label.
-\item[TEI] Text Encoding Initiative, a consortium that keeps Guidelines for encoding texts in XML, used for scholarly editions in the humanities. A transcription in TEI can mark the line breaks of a page, an abbreviation with its expansion, a word in red ink or a word struck through, beside the text itself.
-\item[Text region] An area of a page that holds text, such as a column or a note in the margin, within which the lines are put in reading order.
-\item[Transkribus] A platform for transcribing documents with automatic text recognition, run by the cooperative READ-COOP, which exports ALTO and PAGE files.
-\item[Unicode] The standard that numbers the characters of the world's scripts, each by a code point such as U+A751, the p with a stroke through its descender for \emph{per}.
-\item[VGSL] Variable-size Graph Specification Language, a short notation for the layers of a network, devised for the networks of the Tesseract OCR engine and used by Kraken: \texttt{Cr3,13,32}, for instance, is a convolution of 32 filters of 3 by 13 pixels with ReLU.
+\item[Reading order] The order in which the lines and blocks of a page are read, such as the left column before the right one.
+\item[Recognition] The second step of automatic text recognition: reading the text of each line image, with a reading model such as CATMuS Medieval.
+\item[Rubrication] Writing words in red ink, by the scribe or a \emph{rubricator}: a running title, the start of a chapter or section, the name of an authority quoted.
+\item[safetensors] A file format for the numbers of a model, from Hugging Face, which holds only data and runs no code when it is read; Kraken 7.2's default format, \texttt{.safetensors}.
+\item[Segmentation] The first step of automatic text recognition: finding the lines of text of a page image, the baseline and outline of each, the blocks of text and the reading order; also called layout analysis.
+\item[Softmax] The function that turns the scores of the outputs at a point into probabilities that add up to one.
+\item[Step] A column of the network's output along a line: CATMuS Medieval gives one for every 8 columns of pixels of the line image, each with a probability for every output.
+\item[TEI] Text Encoding Initiative, a consortium that keeps rules for marking up texts in XML, used for scholarly editions in the humanities. A transcription in TEI can mark the line breaks of a page, a short form with its full form, a word in red ink or a word crossed out, beside the text itself.
+\item[Text region] An area of a page that holds text, such as a column or a note in the margin, within which the lines are put in reading order; called a block of text in this vignette.
+\item[Transkribus] A platform for transcribing documents with automatic text recognition, run by the cooperative READ-COOP, which saves ALTO and PAGE files.
+\item[Unicode] The standard that numbers the characters of the world's scripts, each by a code such as U+A751, the p with a stroke through its tail that stands for \emph{per}.
+\item[VGSL] Variable-size Graph Specification Language, a short code for the layers of a network, first made for the Tesseract OCR program and used by Kraken: \texttt{Cr3,13,32}, for instance, is a convolution of 32 filters of 3 by 13 pixels followed by ReLU.
 \item[Weights] The numbers of a neural network that training sets: the values of its filters, of its gates and of its output layer. CATMuS Medieval has about four million.
-\item[Word error rate (WER)] The character error rate counted in words: the words to insert, delete or replace to turn the text read into the ground truth, divided by the number of words of the ground truth.
+\item[Word error rate (WER)] The character error rate counted in words: the words to add, remove or change to turn the text read into the ground truth, divided by the number of words of the ground truth.
 \end{description}
 }
 

@@ -5,11 +5,11 @@
 # gradient and two steps of AdamW, a model saved as it was read and saved changed, the network of Kraken's default segmentation model on that page, and the
 # lines and regions Kraken finds on drawn maps, which stand in for the network's, with their ALTO and PAGE files. The
 # models are downloaded the first time, CATMuS Medieval from Zenodo and Kraken's default segmentation model from Kraken's repository. The gradient is
-# Seshat's own backward pass; with HISTORICALATR_TEST_BACKENDS=true, it is also tested by automatic differentiation,
+# Seshat's own backward pass; with SESHAT_TEST_BACKENDS=true, it is also tested by automatic differentiation,
 # with Enzyme and Mooncake, which takes some minutes more, most of them compiling.
 using Seshat, Test, JSON, Random
 
-const BACKENDS = get(ENV, "HISTORICALATR_TEST_BACKENDS", "false") == "true"
+const BACKENDS = get(ENV, "SESHAT_TEST_BACKENDS", "false") == "true"
 if BACKENDS
 	using Mooncake
 end
