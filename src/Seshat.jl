@@ -8,6 +8,7 @@ them, behind an interface (`AbstractRecognizer`, `AbstractSegmenter`) that other
 module Seshat
 
 import ADTypes
+import Base64
 import ColorTypes
 import Dates
 import DifferentiationInterface
@@ -33,8 +34,9 @@ export TextLine, Page, Prediction, read_page, page_files, read_image, recognize,
 export word_colours, ink_colour, cut_columns, ink_colours
 export load_segmenter, Segmentation, Region, segment, write_alto, write_page_xml
 export AlignedLine, align_text, write_texts, PRINT_EQUIVALENTS
-export ctc_loss, ctc_gradient, fine_tune, save_model, write_model_summary, model_record, model_specification, write_vgsl_summary, check_model, show_checks
-export error_rates, transcribed_pages, compare_pages, write_comparison, write_tex
+export ctc_loss, ctc_gradient, fine_tune, save_model, write_model_summary, model_record, model_specification, write_vgsl_summary, check_model, show_checks, weight_tensors, write_rules_summary
+export error_rates, transcribed_pages, compare_pages, write_comparison, write_tex, confusions, show_confusions, line_scores, show_line_scores
+export write_line_images, vision_read, line_readings
 export transcription_text, count_characters, character_kind, character_note, show_alphabet, write_alphabet
 # the gradient of fine_tune and ctc_gradient (`backend`), from ADTypes: Seshat's own backward pass or an
 # automatic differentiation
@@ -71,5 +73,6 @@ include("evaluation.jl")
 include("tex.jl")
 include("alphabet.jl")
 include("checks.jl")
+include("vision.jl")
 
 end

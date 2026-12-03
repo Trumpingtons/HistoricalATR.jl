@@ -3,10 +3,11 @@
 % The values of How it was checked come from the comparisons with Kraken and PyTorch run on the days the text names.
 \input{vignette_style}
 \usetikzlibrary{calc}
+\usepackage{listings}
 
 % A package Pollis needs for a page of its own, not one that reproduces a paper: its own header, key facts and credit
 \renewcommand{\vignetteauthor}{Antonio Saragga Seabra}
-\renewcommand{\vignettedate}{1 December 2026}
+\renewcommand{\vignettedate}{3 December 2026}
 \renewcommand{\vignettelicense}{MIT}
 \fancyfoot[L]{\footnotesize\color{soft}\textbf{Pollis}\enspace Domain Packages\enspace·\enspace\nmtheme}
 \renewcommand{\nmhead}[3]{%
@@ -99,9 +100,10 @@ under the Creative Commons Attribution 4.0 licence, from Zenodo. Each download i
 (a fingerprint of the file), and both keep their licences.
 
 \textbf{The steps in Pollis.} The Transcription panel of Pollis (\menupath{Explore}\gt\menupath{Transcription}\gt
-\menupath{Transcribe a Document...}) runs Seshat in seven steps, drawn below from left to right. Not every step is
-needed: Document Alphabet (step 2) and Hand Transcription Benchmark (step 7) each need a transcription made by hand, which most documents
-do not have, and a lines file of your own, taken in step 6.1, makes Segmentation Phase (step 5) unneeded.
+\menupath{Transcribe a Document...}) runs Seshat in five steps, drawn below from left to right. Not every step is
+needed: Validation against the Hand Transcription Benchmark (step 4) and Comparison among ATR Systems (step 5) each need a
+transcription made by hand, which most documents do not have, and the lines of the benchmark or a lines file of your own,
+taken in step 3.7, make the Segmentation Phase (step 2) unneeded.
 \begin{center}
 \resizebox{\linewidth}{!}{%
 \begin{tikzpicture}[font=\footnotesize, x=1cm, y=1cm,
@@ -113,29 +115,28 @@ do not have, and a lines file of your own, taken in step 6.1, makes Segmentation
   arrow/.style={-latex, draw=soft, line width=0.6pt},
   around/.style={arrow, dashed},
   part/.style={font=\scriptsize\bfseries, text=soft}]
-  \foreach \i/\t/\o in {1/Document/0, 2/Document\\Alphabet/1, 3/Neural Network\\Architecture/0,
-      4/Load and Check\\Parameter\\Weights/0, 5/Segmentation\\Phase/0, 6/Recognition\\Phase/0, 7/Hand Transcription\\Benchmark/1} {
+  \foreach \i/\t/\o in {1/Document/0, 2/Segmentation\\Phase/0, 3/Recognition\\Phase/0,
+      4/Validation\\against the\\Benchmark/1, 5/Comparison\\among ATR\\Systems/1} {
     \pgfmathsetmacro{\x}{(\i-1)*3.05}
     \ifnum\o=1 \node[optbox] (b\i) at (\x,0) {}; \node[optnum] at (\x-0.98,0) {\i};
     \else \node[box] (b\i) at (\x,0) {}; \node[num] at (\x-0.98,0) {\i}; \fi
     \node[title] at (\x-0.68,0) {\t};
   }
-  \node[draw=soft, rounded corners=6pt, minimum width=1cm, minimum height=0.55cm, font=\scriptsize, text=soft] (end) at (20.2,0) {End};
-  \foreach \i/\j in {1/2, 2/3, 3/4, 4/5, 5/6, 6/7} {\draw[arrow] (b\i.east) -- (b\j.west);}
-  \draw[arrow] (b7.east) -- (end.west);
+  \node[draw=soft, rounded corners=6pt, minimum width=1cm, minimum height=0.55cm, font=\scriptsize, text=soft] (end) at (14.1,0) {End};
+  \foreach \i/\j in {1/2, 2/3, 3/4, 4/5} {\draw[arrow] (b\i.east) -- (b\j.west);}
+  \draw[arrow] (b5.east) -- (end.west);
   % the parts
-  \foreach \a/\b/\n in {1/2/DATASETS, 3/4/MODELS, 5/6/TRANSCRIPTION, 7/7/VALIDATION} {
+  \foreach \a/\b/\n in {1/1/DATASETS, 2/3/TRANSCRIPTION, 4/5/VALIDATION} {
     \draw[soft!60, line width=0.4pt] ($(b\a.north west)+(0,0.9)$) -- ($(b\b.north east)+(0,0.9)$);
     \node[part, anchor=south] at ($(b\a.north west)!0.5!(b\b.north east)+(0,0.95)$) {\n};
   }
-  % the ways around the optional steps, and around step 5
-  \draw[around] (b1.north) .. controls +(0,0.7) and +(0,0.7) .. (b3.north);
-  \draw[around] (b6.north) .. controls +(0,0.7) and +(0,0.7) .. (end.north);
-  \draw[around] (b4.south) .. controls +(0,-0.75) and +(0,-0.75) .. (b6.south);
-  \node[font=\scriptsize\itshape, text=soft] at ($(b5.south)+(0,-0.78)$) {6.1 A lines file of your own};
+  % the way around the optional steps, and around step 2
+  \draw[around] (b3.north) .. controls +(0,0.7) and +(0,0.7) .. (end.north);
+  \draw[around] (b1.south) .. controls +(0,-0.75) and +(0,-0.75) .. (b3.south);
+  \node[font=\scriptsize\itshape, text=soft] at ($(b2.south)+(0,-0.78)$) {3.7 Lines of the benchmark or your own};
 \end{tikzpicture}}
 
-{\scriptsize\color{soft} Dashed: an optional step, with the way around it, or a way around steps.}
+{\scriptsize\color{soft} Dashed: an optional step, with the way around it, or a way around a step.}
 \end{center}
 
 \nmsection{From a page image to its text}
@@ -689,6 +690,123 @@ truth = [line.text for line in read_page("folio_12r.gt.xml").lines]
 rates = error_rates(text_read, truth)        # rates.cer, rates.wer
 write_comparison("comparison.json", [("folio_12r.jpg", text_read, truth)])
 \end{verbatim}
+}
+
+\nmsection{Vision-language models}
+A vision-language model reads a line of writing from its image and a written instruction, without having been trained
+on the document's script. \fn{write\_line\_images} draws a sample of the lines of a ground truth at random, cuts each
+out of its page as an image (the rectangle around its outline), and writes beside them \fn{lines.json} (the page and
+line of each, without its text), \fn{instructions.txt}, the one text every model receives with each image, and
+\fn{TASK.md}, the same for a coding agent. \fn{vision\_read} sends each image with the instructions, and nothing else,
+to a model behind an OpenAI-compatible API, such as a llama-server that runs a model on this computer; a coding agent
+reads the images itself and writes \fn{readings.json}. \fn{line\_readings} reads either back, line by line, to measure
+with \fn{error\_rates}.
+{\small\begin{verbatim}
+lines = write_line_images("vision", pages; count = 40, instructions = "Transcribe this line ...")
+local_model = vision_read("http://127.0.0.1:8080/v1", "vision")   # a model on this computer
+agent = line_readings("vision")                                   # readings.json, by a coding agent
+\end{verbatim}
+}
+On the example of Pollis's Transcription panel, Leipzig, Universitätsbibliothek, Ms 758, 40 lines were drawn (seed 1)
+from the 223 lines of folios 228r to 230v, and read on 3 December 2026 by three Claude models through Claude Code
+2.1.332, each in its own folder, allowed only to read and write files, at the effort of the Claude Code settings (high
+for Opus 5.5, medium for the others), with the instructions \emph{``This image is one
+line of writing from a medieval Latin manuscript. Transcribe it diplomatically: write the letters as they stand, keep
+each abbreviation with its sign as written, and neither expand nor correct anything. Answer with the text of the line
+only, in plain text, without LaTeX or other markup.''} CATMuS Medieval read the same lines from the outlines of the
+ground truth. The model ids and tokens, time and cost are those Claude Code reported.
+
+\begin{center}\small\setlength{\tabcolsep}{4pt}
+\begin{tabularx}{\linewidth}{@{}Xllrrrrrr@{}}
+\toprule
+\textbf{Reading} & \textbf{Claude Code} & \textbf{Effort} & \textbf{CER} & \textbf{WER} & \textbf{Tokens in$^{\dagger}$} &
+  \textbf{Tokens out} & \textbf{Time (s)} & \textbf{Cost (USD)}\\
+\midrule
+CATMuS Medieval 1.6.2$^{*}$ & -- & -- & 1.8\% & 10.2\% & -- & -- & -- & --\\
+Fable 5.2 (\texttt{claude-fable-5-2}) & 2.1.332 & medium & 5.5\% & 24.4\% & 436,057 & 10,990 & 116.9 & 1.549\\
+Sonnet 5.5 (\texttt{claude-sonnet-5-5}) & 2.1.332 & medium & 7.6\% & 38.0\% & 473,199 & 12,731 & 104.6 & 0.421\\
+Opus 5.5 (\texttt{claude-opus-5-5}) & 2.1.332 & high & 9.8\% & 40.1\% & 1,020,575 & 18,561 & 203.8 & 1.131\\
+\bottomrule
+\end{tabularx}
+\end{center}
+{\footnotesize $^{\dagger}$New input, cache written and cache read together: Fable 5.2 20, 64,696 and 371,341; Sonnet
+5.5 22, 63,199 and 409,978; Opus 5.5 46, 71,237 and 949,292.}
+
+\begin{pbox}{CATMuS Medieval's rates are most likely not a fair comparison}
+$^{*}$The pages come from CREMMA Medieval LAT, and \textbf{CREMMA Medieval LAT is part of the training data of CATMuS
+Medieval}. The model has most likely seen these very lines, with their transcriptions, while it was trained: its
+character error rate of 1.8\% and word error rate of 10.2\% measure how well it remembers its training data, not how
+well it reads an unseen manuscript, and \textbf{cannot be set beside the rates of the vision-language models}. On the
+unseen test pages of the ICDAR 2026 competition on medieval handwriting, CATMuS Medieval 1.6 had character error rates
+of 9.30\%, 7.92\% and 25.92\% on its three tasks.
+\end{pbox}
+
+Much of the vision-language models' error rates comes from the characters they choose, not from what they read: the
+ground truth follows the CATMuS guidelines, with a tilde for the general sign of abbreviation (\early{scẽ}), where the
+models wrote a macron (\early{scē}), and a round s where Opus 5.5 kept the long s (\early{ſancta}). The rectangle around
+a line may also hold parts of the lines above and below. Opus 5.5 ran at a higher effort than the other two, so the
+three differ in more than the model.
+
+Besides Claude Code's own system prompt, each agent was given the command that started it, in its own folder,
+\lstinline[basicstyle=\ttfamily\small]{claude -p "<first message>" --model <model id> --allowedTools "Read,Write"},
+its first message, \emph{``Read the skill \textless the skill's file\textgreater\ and follow its instructions in this
+folder, \textless the folder\textgreater.''}, and the skill Transcribe Lines of the Pollis Agents plugin, below, word
+for word, which sends it to the folder's \fn{TASK.md}: the instructions above and the list of the line images.
+{\lstset{basicstyle=\ttfamily\scriptsize, columns=fullflexible, keepspaces=true, breaklines=true, upquote=true,
+  frame=leftline, xleftmargin=6pt, framexleftmargin=6pt, aboveskip=6pt, belowskip=6pt}
+\begin{lstlisting}
+---
+name: transcribe-lines
+description: "Transcribe the line images of a folder on your own, as one of the systems a Pollis comparison of automatic text recognition measures: read each image yourself, follow the instructions of TASK.md exactly, and write readings.json with the text of every line, with no questions to anyone. Triggers include 'transcribe the line images of TASK.md', 'transcribe these lines', 'Comparison among ATR Systems', 'Frontier Vision-Language Models'."
+metadata:
+  updated: "2026-12-03"
+---
+
+# Transcribe Lines
+
+You are one of the systems compared by the Transcription panel of Pollis (**Explore > Transcription > Transcribe a Document...**, Step 5, Comparison among ATR Systems). Pollis cut lines of writing out of the pages of a document into images, and the same images, with the same instructions, go to the other systems: models trained for text recognition and vision-language models run on this computer. Pollis then measures every system's text against a transcription made by hand, which you do not have, by its character and word error rates.
+
+Nobody will answer questions while you work: decide for yourself.
+
+## What you are given
+
+Your folder, the one you start in, holds:
+
+- **`TASK.md`**: the instructions for the transcription, word for word as the person who started you wrote them in Pollis, and the list of the line images.
+- **`line-01.png`, `line-02.png`, ...**: one line of writing each, cut out of its page.
+- **`lines.json`**: which page and which line of it each image is. It holds no text.
+- **`instructions.txt`**: the instructions of `TASK.md` alone, as the other systems receive them.
+
+## Rules
+
+- **Read each image yourself**, by looking at it. Run no program that reads text from images: no OCR, no other model, no script. The comparison measures how well you read.
+- **Follow the instructions of `TASK.md`**, and nothing else, for what to write: whether abbreviations are kept or expanded, how special signs are written, what to do with letters you cannot read. Add no conventions of your own.
+- **Stay in your folder.** Read nothing outside it, and do not look for a transcription of the document, on this computer or on the web: the text made by hand is what you are measured against.
+- **One line of text for each image**: what is written on that line, without a line break, quotation marks, the file's name or a comment. Where a line cannot be read at all, write `""`.
+- **Never skip an image.** Every file listed in `TASK.md` gets an entry, in the order listed.
+
+## What you write
+
+One file, in your folder: **`readings.json`**, with the text of every line, in this form:
+
+```json
+{
+  "readings": [
+    { "file": "line-01.png", "text": "the text of the first line" },
+    { "file": "line-02.png", "text": "the text of the second line" }
+  ]
+}
+```
+
+Write it as valid JSON in UTF-8, with the characters as they should appear (no `\u` escapes needed). Write it once all the lines are read, or as you go, rewriting the whole file each time.
+
+## Steps
+
+1. Read `TASK.md`.
+2. Look at each line image in turn, and write down its text as the instructions ask.
+3. Write `readings.json` with an entry for every image, in the order of `TASK.md`. Read it back with your own tools, with no command or script, and check that it is valid JSON, with as many entries as there are images, each under the right file.
+4. Stop, with one sentence: the number of lines transcribed, and how many could not be read.
+\end{lstlisting}
 }
 
 \nmsection{Ground truth from a transcription}

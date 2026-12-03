@@ -147,7 +147,7 @@ function model_summary(model::LineRecognizer, name::AbstractString)
 	Dict("name" => name, "model_type" => "recognition", "vgsl" => model.vgsl,
 		"input" => Dict("height" => model.height, "channels" => model.channels),
 		"layers" => layers, "weights" => sum(layer -> layer["weights"], layers; init = 0), "labels" => labels,
-		"metadata" => metadata_summary(model))
+		"metadata" => metadata_summary(model), "tensors" => tensors_summary(model))
 end
 
 function model_summary(model::BaselineSegmenter, name::AbstractString)
@@ -159,7 +159,86 @@ function model_summary(model::BaselineSegmenter, name::AbstractString)
 	Dict("name" => name, "model_type" => "segmentation", "vgsl" => model.vgsl,
 		"input" => Dict("height" => model.height, "channels" => model.channels),
 		"layers" => layers, "weights" => sum(layer -> layer["weights"], layers; init = 0), "classes" => classes,
-		"topline" => model.topline, "bounding_regions" => model.bounding_regions, "metadata" => metadata_summary(model))
+		"topline" => model.topline, "bounding_regions" => model.bounding_regions, "metadata" => metadata_summary(model),
+		"tensors" => tensors_summary(model))
+end
+
+"""
+	weight_tensors(model) -> Vector{NamedTuple}
+
+The weights of the recognition or segmentation model `model` as the tensors of its file, layer by layer in the order of
+its network: each with its `name`, as Kraken names it (without the prefix of the model), its `shape`, in PyTorch's
+layout, its `dtype`, `"F32"` (32-bit floating point numbers, as both Kraken's file formats keep them), and its `count`
+of numbers. A layer without weights (a pooling, a reshape, a dropout) has none.
+
+```julia
+model = load_model(:catmus_medieval)
+foreach(t -> println(rpad(t.name, 36), join(t.shape, " × ")), weight_tensors(model))
+```
+"""
+function weight_tensors(model::Union{LineRecognizer, BaselineSegmenter})
+	tensors = NamedTuple{(:name, :shape, :dtype, :count), Tuple{String, Vector{Int}, String, Int}}[]
+	add(name, shape) = push!(tensors, (name = name, shape = collect(Int, shape), dtype = "F32", count = prod(shape)))
+	for (block, layer) in zip(vgsl_blocks(model.vgsl, "the model"), model.layers)
+		prefix = "nn.$(block.name)"
+		if layer isa Convolution
+			kw, kh, in, out = size(layer.weight)
+			add("$(prefix).co.weight", (out, in, kh, kw))
+			add("$(prefix).co.bias", (out,))
+		elseif layer isa Linear
+			add("$(prefix).lin.weight", size(layer.weight))
+			add("$(prefix).lin.bias", (length(layer.bias),))
+		elseif layer isa GroupNorm
+			add("$(prefix).layer.weight", (length(layer.weight),))
+			add("$(prefix).layer.bias", (length(layer.bias),))
+		elseif layer isa BidirectionalLSTM
+			for (reverse, direction) in ((false, layer.forward), (true, layer.backward))
+				s = reverse ? "_reverse" : ""
+				add("$(prefix).layer.weight_ih_l0$(s)", size(direction.input))
+				add("$(prefix).layer.weight_hh_l0$(s)", size(direction.recurrent))
+				ih_name, hh_name = lstm_bias_names(block.name, reverse)
+				add(ih_name, (length(direction.bias),))
+				add(hh_name, (length(direction.bias),))
+			end
+		end
+	end
+	tensors
+end
+
+# The tensors of a model, for a reader that does not run Julia
+tensors_summary(model) = [Dict{String, Any}("name" => t.name, "shape" => t.shape, "dtype" => t.dtype, "count" => t.count) for t in weight_tensors(model)]
+
+"""
+	write_rules_summary(path, file; name = "") -> path
+
+Write to `path` a JSON description of what the model saved at `file` takes and gives, read from the file without loading
+its weights (see [`model_specification`](@ref)): its `model_type`; its `input`, the `height` it scales a page or a line
+to and its `channels` (3 for colour, 1 for shades of grey); and its output: for a recognition model its `labels`, every
+label of its output with its text, as [`write_model_summary`](@ref) gives them, the blank first, and its `normalization`,
+the Unicode form its alphabet is written in; for a segmentation model its `classes`, every kind of object it finds with
+the channel of the output that maps it, and `topline` and `bounding_regions`, how it traces its lines.
+
+```julia
+write_rules_summary("recognition.rules.json", model_path(:catmus_medieval); name = "CATMuS Medieval 1.6.2")
+```
+"""
+function write_rules_summary(path::AbstractString, file::AbstractString; name::AbstractString = "")
+	spec = model_specification(file)
+	segmentation = spec.task == "segmentation"
+	labels = segmentation ? Dict{String, Any}[] : [label_summary(index - 1, text) for (index, text) in enumerate(["", spec.alphabet...])]
+	classes = [Dict{String, Any}("group" => group, "name" => class, "channel" => channel)
+		for group in ("aux", "baselines", "regions") if haskey(spec.class_mapping, group)
+		for (class, channel) in spec.class_mapping[group]]
+	sort!(classes; by = class -> class["channel"])
+	summary = Dict{String, Any}("name" => name, "model_type" => spec.task, "vgsl" => spec.vgsl,
+		"input" => Dict("height" => spec.height, "channels" => spec.channels), "labels" => labels, "classes" => classes,
+		"normalization" => spec.normalization === nothing ? nothing : string(spec.normalization))
+	if segmentation
+		summary["topline"] = spec.topline
+		summary["bounding_regions"] = spec.bounding_regions
+	end
+	write(path, JSON.json(summary))
+	path
 end
 
 # The entries of a model's metadata worth reading, as check_model gives them, for a reader that does not run Julia

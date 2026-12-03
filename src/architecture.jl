@@ -65,7 +65,9 @@ what it computes (`layer`), and whether Seshat computes it (`computed`); and for
 `alphabet`, the text of each output label after the blank, in the order of the labels, and its `normalization`, the
 Unicode normalization form its training texts were put in and its alphabet is written in (`:NFD`, `:NFC`, `:NFKD`,
 `:NFKC`, or `nothing` when the file names none), as [`default_normalization`](@ref) gives it for a model loaded; or for
-a segmentation model its `classes`, the kinds of object it finds by group, and `normalization` `nothing`.
+a segmentation model its `classes`, the kinds of object it finds by group, and `normalization` `nothing`. For a
+segmentation model, `class_mapping` gives the channel of the network's output of each kind of object, by group, and
+`topline` and `bounding_regions` how its lines are traced, as [`load_segmenter`](@ref) reads them.
 """
 function model_specification(path::AbstractString)
 	bytes = read(path)
@@ -79,6 +81,7 @@ function model_specification(path::AbstractString)
 		codec = task == "recognition" && haskey(kraken, "codec") ? json_value(kraken["codec"]) : nothing
 		mapping = task == "segmentation" ? json_value(get(kraken, "class_mapping", Dict())) : nothing
 		parameters = json_value(get(kraken, "hyper_params", Dict()))
+		meta = kraken
 	else
 		user, meta, _, _ = read_kraken_file(path)
 		task = get(meta, "model_type", "recognition") in ("segmentation", ["segmentation"]) ? "segmentation" : "recognition"
@@ -102,7 +105,13 @@ function model_specification(path::AbstractString)
 	end
 	classes = mapping === nothing ? Dict{String, Vector{String}}() :
 		Dict{String, Vector{String}}(String(group) => sort!([String(k) for k in keys(names)]) for (group, names) in mapping)
-	return (task = task, vgsl = vgsl, height = height, channels = channels, layers = vgsl_layer.(blocks), alphabet = alphabet, normalization = normalization, classes = classes)
+	class_mapping = mapping === nothing ? Dict{String, Dict{String, Int}}() :
+		Dict{String, Dict{String, Int}}(String(group) => Dict{String, Int}(String(k) => Int(v) for (k, v) in names) for (group, names) in mapping)
+	topline = task == "segmentation" ? get(meta, "topline", false) : nothing
+	bounding = task == "segmentation" ? get(meta, "bounding_regions", nothing) : nothing
+	bounding_regions = bounding === nothing ? String[] : String.(json_value(bounding))
+	return (task = task, vgsl = vgsl, height = height, channels = channels, layers = vgsl_layer.(blocks), alphabet = alphabet,
+		normalization = normalization, classes = classes, class_mapping = class_mapping, topline = topline, bounding_regions = bounding_regions)
 end
 
 model_specification(name::Symbol) = model_specification(model_path(name))

@@ -160,3 +160,173 @@ function write_comparison(path::AbstractString, pages; form::Symbol = :NFD, left
 		"left_out" => [Dict("name" => String(name), "transcribed" => transcribed, "lines" => lines) for (name, transcribed, lines) in left_out])))
 	path
 end
+
+"""
+	confusions(read, truth; form = :NFD) -> Vector{NamedTuple}
+
+The mistakes of the text `read` against the ground truth `truth`, each a text or a vector of lines, put as
+[`error_rates`](@ref) puts them (Unicode's normalization form `form`, runs of whitespace one space, lines joined by a
+space) and aligned character by character at the least number of edits: every pair of a character of the ground truth
+(`truth`) and what was read in its place (`read`), with how many times it occurs (`count`), the most frequent first.
+A character read where the ground truth has none has `truth` empty, and a character of the ground truth read as
+nothing has `read` empty. Characters read rightly are left out.
+
+```julia
+for c in first(confusions(read, truth), 10)
+	println(repr(c.truth), " read as ", repr(c.read), ": ", c.count)
+end
+```
+"""
+function confusions(read, truth; form::Symbol = :NFD)
+	a = collect(replace(page_text(read isa AbstractString ? [read] : read, form), '\n' => ' '))
+	b = collect(replace(page_text(truth isa AbstractString ? [truth] : truth, form), '\n' => ' '))
+	n, m = length(a), length(b)
+	# The table of edit distances, then the way back through it: a match or substitution, a character of a read alone
+	# (an insertion) or a character of b missed (a deletion)
+	d = zeros(Int, n + 1, m + 1)
+	d[:, 1] .= 0:n
+	d[1, :] .= 0:m
+	for i in 1:n, j in 1:m
+		d[i + 1, j + 1] = min(d[i, j] + (a[i] == b[j] ? 0 : 1), d[i, j + 1] + 1, d[i + 1, j] + 1)
+	end
+	counts = Dict{Tuple{String, String}, Int}()
+	i, j = n, m
+	while i > 0 || j > 0
+		if i > 0 && j > 0 && d[i + 1, j + 1] == d[i, j] + (a[i] == b[j] ? 0 : 1)
+			a[i] == b[j] || (counts[(string(b[j]), string(a[i]))] = get(counts, (string(b[j]), string(a[i])), 0) + 1)
+			i -= 1; j -= 1
+		elseif i > 0 && d[i + 1, j + 1] == d[i, j + 1] + 1
+			counts[("", string(a[i]))] = get(counts, ("", string(a[i])), 0) + 1
+			i -= 1
+		else
+			counts[(string(b[j]), "")] = get(counts, (string(b[j]), ""), 0) + 1
+			j -= 1
+		end
+	end
+	pairs = [(truth = t, read = r, count = c) for ((t, r), c) in counts]
+	sort!(pairs; by = p -> (-p.count, p.truth, p.read))
+end
+
+"""
+	show_confusions([io], confusions; top = 20)
+
+Print the `top` most frequent mistakes of [`confusions`](@ref), one to a line: the character of the ground truth, what
+was read in its place, each with its Unicode code, and how many times. A missing character is shown as `(none)`, a
+space as `(space)`, a combining mark on a dotted circle.
+"""
+function show_confusions(io::IO, confusions; top::Integer = 20)
+	shown(text) = isempty(text) ? "(none)" : text == " " ? "(space)" :
+		(startswith(Base.Unicode.category_abbrev(first(text)), 'M') ? "◌" * text : text)
+	code(text) = join(["U+" * uppercase(string(UInt32(c); base = 16, pad = 4)) for c in text], " ")
+	total = sum(c -> c.count, confusions; init = 0)
+	println(io, total, " characters read wrongly, ", length(confusions), " kinds of mistake; the ", min(top, length(confusions)), " most frequent:")
+	println(io, rpad("Ground truth", 22), rpad("Read as", 22), lpad("Times", 7))
+	for c in first(confusions, top)
+		println(io, rpad(string(shown(c.truth), " ", code(c.truth)), 22), rpad(string(shown(c.read), " ", code(c.read)), 22), lpad(c.count, 7))
+	end
+end
+show_confusions(confusions; top::Integer = 20) = show_confusions(stdout, confusions; top)
+
+"""The outline of the line `line` as a valid polygon, or `nothing` when it has none."""
+function line_polygon(line::TextLine)
+	boundary = line.boundary
+	(boundary === nothing || length(boundary) < 3) && return nothing
+	ring = [[Float64(p[1]), Float64(p[2])] for p in boundary]
+	ring[1] == ring[end] || push!(ring, ring[1])
+	length(ring) < 4 && return nothing
+	polygon = LibGEOS.Polygon([ring])
+	# An outline that crosses itself made valid, as a buffer of width 0 makes it
+	LibGEOS.isValid(polygon) || (polygon = LibGEOS.buffer(polygon, 0))
+	LibGEOS.area(polygon) > 0 ? polygon : nothing
+end
+
+"""
+	line_scores(found, truth; threshold = 0.5) -> NamedTuple
+
+The lines found on each page, `found` (the `Segmentation`s of [`segment`](@ref), or the `Page`s of
+[`read_page`](@ref)), measured against the lines of its ground truth, `truth` (`Page`s read from ALTO or PAGE files),
+the pages matched by the names of their images. Lines are compared by their outlines: a line found and a line of the
+ground truth match when the area they share is at least `threshold` of the area of the two together (their
+intersection over union), each line matched once, the best pairs first. A line of the ground truth left unmatched is
+`missed`, and `split` when two or more lines found each cover at least a fifth of it; a line found left unmatched is
+`extra`, and `merged` when it covers at least half of each of two or more lines of the ground truth.
+
+Gives `pages`, for each page compared its `name`, the lines of the ground truth (`truth`) and found (`found`),
+`matched`, `missed`, `extra`, `split`, `merged`, `precision` (matched / found), `recall` (matched / truth), `f1` and
+the mean intersection over union of the lines matched (`iou`); `total`, the same over all the pages; and `left_out`, the
+names of the pages of the ground truth without outlines or without a page found.
+"""
+function line_scores(found, truth; threshold::Real = 0.5)
+	found_by_name = Dict(image_stem(page.image) => page for page in found)
+	pages = NamedTuple[]
+	left_out = String[]
+	totals = zeros(Int, 7)  # truth, found, matched, missed, extra, split, merged
+	ious = Float64[]
+	for page in truth
+		name = image_stem(page.image)
+		other = get(found_by_name, name, nothing)
+		truth_polygons = filter(!isnothing, line_polygon.(page.lines))
+		if other === nothing || isempty(truth_polygons)
+			push!(left_out, basename(page.image))
+			continue
+		end
+		found_polygons = filter(!isnothing, line_polygon.(other.lines))
+		t, f = length(truth_polygons), length(found_polygons)
+		shared = zeros(t, f)
+		for i in 1:t, j in 1:f
+			LibGEOS.intersects(truth_polygons[i], found_polygons[j]) || continue
+			shared[i, j] = LibGEOS.area(LibGEOS.intersection(truth_polygons[i], found_polygons[j]))
+		end
+		truth_area = LibGEOS.area.(truth_polygons)
+		found_area = LibGEOS.area.(found_polygons)
+		iou = [shared[i, j] / (truth_area[i] + found_area[j] - shared[i, j]) for i in 1:t, j in 1:f]
+		# The best pairs first, each line matched once
+		matched_truth, matched_found = falses(t), falses(f)
+		page_ious = Float64[]
+		for index in sortperm(vec(iou); rev = true)
+			i, j = Tuple(CartesianIndices(iou)[index])
+			iou[i, j] < threshold && break
+			(matched_truth[i] || matched_found[j]) && continue
+			matched_truth[i] = matched_found[j] = true
+			push!(page_ious, iou[i, j])
+		end
+		matched = count(matched_truth)
+		split = count(i -> !matched_truth[i] && count(j -> shared[i, j] >= truth_area[i] / 5, 1:f) >= 2, 1:t)
+		merged = count(j -> !matched_found[j] && count(i -> shared[i, j] >= truth_area[i] / 2, 1:t) >= 2, 1:f)
+		counts = [t, f, matched, t - matched, f - matched, split, merged]
+		totals .+= counts
+		append!(ious, page_ious)
+		push!(pages, scores_entry(basename(page.image), counts, page_ious))
+	end
+	(pages = pages, total = scores_entry("All pages", totals, ious), left_out = left_out)
+end
+
+# The scores of a page, or of all, from its counts (truth, found, matched, missed, extra, split, merged) and the
+# intersections over union of the lines matched
+function scores_entry(name, counts, ious)
+	truth, found, matched, missed, extra, split, merged = counts
+	precision = found == 0 ? nothing : matched / found
+	recall = truth == 0 ? nothing : matched / truth
+	f1 = precision === nothing || recall === nothing || precision + recall == 0 ? nothing : 2precision * recall / (precision + recall)
+	(name = name, truth = truth, found = found, matched = matched, missed = missed, extra = extra, split = split,
+		merged = merged, precision = precision, recall = recall, f1 = f1, iou = isempty(ious) ? nothing : sum(ious) / length(ious))
+end
+
+"""
+	show_line_scores([io], scores)
+
+Print the scores of [`line_scores`](@ref): a row for each page and one for all the pages, with the lines of the ground
+truth and found, those matched, missed, extra, split and merged, the precision, recall and F1 score, and the mean
+intersection over union of the lines matched; then the pages left out.
+"""
+function show_line_scores(io::IO, scores)
+	percent(x) = x === nothing ? "-" : string(round(100x; digits = 1), "%")
+	println(io, rpad("Page", 26), lpad("Truth", 7), lpad("Found", 7), lpad("Matched", 9), lpad("Missed", 8), lpad("Extra", 7),
+		lpad("Split", 7), lpad("Merged", 8), lpad("Precision", 11), lpad("Recall", 9), lpad("F1", 8), lpad("IoU", 8))
+	for s in [scores.pages; scores.total]
+		println(io, rpad(s.name, 26), lpad(s.truth, 7), lpad(s.found, 7), lpad(s.matched, 9), lpad(s.missed, 8), lpad(s.extra, 7),
+			lpad(s.split, 7), lpad(s.merged, 8), lpad(percent(s.precision), 11), lpad(percent(s.recall), 9), lpad(percent(s.f1), 8), lpad(percent(s.iou), 8))
+	end
+	isempty(scores.left_out) || println(io, "Left out (no outlines in the ground truth, or no lines found): ", join(scores.left_out, ", "))
+end
+show_line_scores(scores) = show_line_scores(stdout, scores)
