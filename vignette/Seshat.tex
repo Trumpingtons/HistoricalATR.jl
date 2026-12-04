@@ -133,11 +133,11 @@ taken in step 3.7, make the Segmentation Phase (step 2) unneeded.
   }
   % the way around the optional steps, and around step 2
   \draw[around] (b4.north) -- ++(0,0.45) -| (end.north);
-  \draw[around] (b1.south) -- ++(0,-0.45) -| (b3.south);
-  \node[font=\scriptsize\itshape, text=soft, anchor=north] at ($(b2.south)+(0,-0.5)$) {Using Lines from the Benchmark Segmentation};
+  \draw[around] (b1.north) -- ++(0,0.45) -| (b3.north);
+  \node[font=\scriptsize\itshape, text=soft, anchor=south, inner sep=1pt] at ($(b2.north)+(0,0.47)$) {Loading the Lines of the Benchmark};
 \end{tikzpicture}}
 
-{\scriptsize\color{soft} Dashed: an optional step. A line over a step goes around it; a line under steps, around them.}
+{\scriptsize\color{soft} Dashed: an optional step. A line over steps goes around them.}
 \end{center}
 
 \nmsection{From a page image to its text}
