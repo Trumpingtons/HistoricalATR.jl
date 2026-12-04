@@ -137,9 +137,10 @@ end
 
 Writes to the JSON file at `path` the text read on each page beside its ground truth, for Pollis's Transcription panel:
 `pages`, a vector of `(name, read, truth)`, the page's name and its two texts, each a vector of lines. For each page,
-its `name`, `cer`, `wer` and the `read` and `truth` texts cut into runs, each with its `text` and whether it is the
-`same` in the other text, aligned character by character at the least number of edits (a line break and a space being
-the same); and the `cer` and `wer` of all the pages together. The texts are put in Unicode's normalization form `form`.
+its `name`, `cer`, `wer`, the `characters` and `words` of its ground truth and the `character_errors` and
+`word_errors` of the text read (the edits that make it the ground truth), and the `read` and `truth` texts cut into
+runs, each with its `text` and whether it is the `same` in the other text, aligned character by character at the least
+number of edits (a line break and a space being the same); and the same rates and counts of all the pages together. The texts are put in Unicode's normalization form `form`.
 `left_out`, the pages `compare_pages` leaves out, each a `(name, transcribed, lines)`, is written with them, so that
 the panel says which pages were not compared and why.
 """
@@ -151,12 +152,14 @@ function write_comparison(path::AbstractString, pages; form::Symbol = :NFD, left
 		rates = error_rates(read, truth; form)
 		runs_a, runs_b = aligned_runs(collect(a), collect(b))
 		push!(entries, Dict("name" => String(name), "cer" => rates.cer, "wer" => rates.wer,
+			"characters" => rates.characters, "words" => rates.words, "character_errors" => rates.character_errors, "word_errors" => rates.word_errors,
 			"read" => [Dict("text" => r.text, "same" => r.same) for r in runs_a],
 			"truth" => [Dict("text" => r.text, "same" => r.same) for r in runs_b]))
 		append!(all_read, read); append!(all_truth, truth)
 	end
 	total = error_rates(all_read, all_truth; form)
 	write(path, JSON.json(Dict("pages" => entries, "cer" => total.cer, "wer" => total.wer,
+		"characters" => total.characters, "words" => total.words, "character_errors" => total.character_errors, "word_errors" => total.word_errors,
 		"left_out" => [Dict("name" => String(name), "transcribed" => transcribed, "lines" => lines) for (name, transcribed, lines) in left_out])))
 	path
 end

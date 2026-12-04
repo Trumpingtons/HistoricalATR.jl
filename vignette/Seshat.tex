@@ -684,7 +684,8 @@ written in the same Unicode form, NFD by default, as CATMuS Medieval writes; sev
 are joined with a space, so that the rates do not depend on where the lines were cut. This is how the competition of the
 test pages below scores. \fn{write\_comparison} writes, for the pages of a document, each page's text read and its
 ground truth, cut into stretches that match the other text or not. The two are lined up letter by letter with the fewest
-changes, a line break and a space counting as the same, and the rates of each page and of all the pages are added. This
+changes, a line break and a space counting as the same, and the rates of each page and of all the pages are added,
+with the letters and words of the ground truth and how many of each were read wrongly. This
 is the file Pollis's Transcription panel shows side by side.
 {\small\begin{verbatim}
 text_read = [p.text for p in recognize(model, page)]
