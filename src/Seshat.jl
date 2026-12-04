@@ -30,7 +30,7 @@ import UUIDs
 
 export AbstractRecognizer, AbstractSegmenter, LineRecognizer, BaselineSegmenter
 export Character, load_model, probabilities, decode, transcription, cut_line, prepare_line
-export TextLine, Page, Prediction, read_page, page_files, read_image, recognize, write_predictions, model_path
+export TextLine, Page, Prediction, read_page, page_files, read_image, recognize, write_predictions, model_path, example_document
 export word_colours, ink_colour, cut_columns, ink_colours
 export load_segmenter, Segmentation, Region, segment, write_alto, write_page_xml
 export AlignedLine, align_text, write_texts, PRINT_EQUIVALENTS
@@ -49,6 +49,7 @@ include("network.jl")
 include("model.jl")
 include("safetensors.jl")
 include("download.jl")
+include("examples.jl")
 include("pillow.jl")
 include("filters.jl")
 include("segmenter.jl")

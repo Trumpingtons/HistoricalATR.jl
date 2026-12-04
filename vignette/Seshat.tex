@@ -101,22 +101,23 @@ under the Creative Commons Attribution 4.0 licence, from Zenodo. Each download i
 
 \textbf{The steps in Pollis.} The Transcription panel of Pollis (\menupath{Explore}\gt\menupath{Transcription}\gt
 \menupath{Transcribe a Document...}) runs Seshat in five steps, drawn below from left to right. Not every step is
-needed: Validation against the Hand Transcription Benchmark (step 4) and Comparison among ATR Systems (step 5) each need a
-transcription made by hand, which most documents do not have, and the lines of the benchmark or a lines file of your own,
+needed: Validation Against Transcription Benchmark (step 4) and Comparison among ATR Systems (step 5) each need a transcription made by
+hand, which most documents do not have: they are on the page only when the choice at the top of step 1 says the pages
+have one. Comparison among ATR Systems is optional as well. The lines of the benchmark or a lines file of your own,
 taken in step 3.7, make the Segmentation Phase (step 2) unneeded.
 \begin{center}
 \resizebox{\linewidth}{!}{%
 \begin{tikzpicture}[font=\footnotesize, x=1cm, y=1cm,
-  box/.style={draw=soft, line width=0.6pt, rounded corners=3pt, fill=white, minimum width=2.6cm, minimum height=1.2cm},
+  box/.style={draw=soft, line width=0.6pt, rounded corners=3pt, fill=white, minimum width=2.6cm, minimum height=1.45cm},
   optbox/.style={box, dashed},
   num/.style={circle, fill=deepamber, text=white, font=\bfseries\scriptsize, inner sep=0pt, minimum size=4.4mm},
   optnum/.style={circle, draw=deepamber, line width=0.8pt, text=deepamber, font=\bfseries\scriptsize, inner sep=0pt, minimum size=4.2mm},
   title/.style={anchor=west, align=left, font=\scriptsize, inner sep=0pt, text width=1.85cm, execute at begin node={\hyphenpenalty=10000\relax}},
   arrow/.style={-latex, draw=soft, line width=0.6pt},
-  around/.style={arrow, dashed},
+  around/.style={arrow, rounded corners=4pt},
   part/.style={font=\scriptsize\bfseries, text=soft}]
   \foreach \i/\t/\o in {1/Document/0, 2/Segmentation\\Phase/0, 3/Recognition\\Phase/0,
-      4/Validation\\against the\\Benchmark/1, 5/Comparison\\among ATR\\Systems/1} {
+      4/Validation\\Against\\Transcription\\Benchmark/0, 5/Comparison\\among ATR\\Systems/1} {
     \pgfmathsetmacro{\x}{(\i-1)*3.05}
     \ifnum\o=1 \node[optbox] (b\i) at (\x,0) {}; \node[optnum] at (\x-0.98,0) {\i};
     \else \node[box] (b\i) at (\x,0) {}; \node[num] at (\x-0.98,0) {\i}; \fi
@@ -131,17 +132,18 @@ taken in step 3.7, make the Segmentation Phase (step 2) unneeded.
     \node[part, anchor=south] at ($(b\a.north west)!0.5!(b\b.north east)+(0,0.95)$) {\n};
   }
   % the way around the optional steps, and around step 2
-  \draw[around] (b3.north) .. controls +(0,0.7) and +(0,0.7) .. (end.north);
-  \draw[around] (b1.south) .. controls +(0,-0.75) and +(0,-0.75) .. (b3.south);
-  \node[font=\scriptsize\itshape, text=soft] at ($(b2.south)+(0,-0.78)$) {3.7 Lines of the benchmark or your own};
+  \draw[around] (b4.north) -- ++(0,0.45) -| (end.north);
+  \draw[around] (b1.south) -- ++(0,-0.45) -| (b3.south);
+  \node[font=\scriptsize\itshape, text=soft, anchor=north] at ($(b2.south)+(0,-0.5)$) {Using Lines from the Benchmark Segmentation};
 \end{tikzpicture}}
 
-{\scriptsize\color{soft} Dashed: an optional step, with the way around it, or a way around a step.}
+{\scriptsize\color{soft} Dashed: an optional step. A line over a step goes around it; a line under steps, around them.}
 \end{center}
 
 \nmsection{From a page image to its text}
 \begin{valuetable}{@{}P{25mm} P{40mm} L@{}}
 Step & Function & What it does \\ \midrule
+Example & \fn{example\_document} & An example document downloaded by name, its page images and, in \texttt{ground\_truth}, an ALTO file of each page's transcription: \texttt{:leipzig\_ms758}, folios 228r to 231r of Leipzig, Universitätsbibliothek, Ms 758, from CREMMA Medieval LAT (CC BY 4.0) \\
 Design & \fn{model\_specification}, \fn{model\_path} & What a model is made of, read from its file without building it: what it does, its VGSL code (a short code for its layers), each layer with what it does and whether Seshat can run it, and its alphabet or the kinds of object it finds; and the file of a published model, downloaded once \\
 Models & \fn{load\_segmenter}, \fn{load\_model} & The two models, downloaded once and checked against their SHA-256 checksums: Kraken's default line-finding model (\fn{:default\_segmentation}) from Kraken's repository (5 MB), and CATMuS Medieval (\fn{:catmus\_medieval}) from Zenodo (16 MB). \fn{load\_model} with a path reads any Kraken reading model, from a Core ML or safetensors file \\
 Lines & \fn{segment}, \fn{write\_alto}, \fn{write\_page\_xml} & The lines and blocks of text of a page image, each line with its baseline and outline, in reading order, saved as an ALTO or PAGE file as Kraken saves it \\
