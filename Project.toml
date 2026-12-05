@@ -1,6 +1,6 @@
 name = "Seshat"
 uuid = "c4158f39-fa67-4ebc-83e4-d9175d156aae"
-version = "0.1.9"
+version = "0.1.10"
 authors = ["Antonio Saragga Seabra"]
 
 [deps]
@@ -27,9 +27,11 @@ UUIDs = "cf7118a7-6976-5b1a-9a39-7adc72f591a4"
 
 [weakdeps]
 Mooncake = "da2b9cff-9c12-43a0-ae48-6db2b0edb7d6"
+Tesseract_jll = "efd95c89-babc-5260-8753-618084eaf9d7"
 
 [extensions]
 SeshatMooncakeExt = "Mooncake"
+SeshatTesseractExt = "Tesseract_jll"
 
 [compat]
 ADTypes = "1"
@@ -52,6 +54,7 @@ Optimisers = "0.4"
 Random = "1"
 SHA = "0.7, 1"
 Scratch = "1"
+Tesseract_jll = "5"
 UUIDs = "1"
 julia = "1.10"
 
@@ -59,7 +62,8 @@ julia = "1.10"
 JSON = "682c06a0-de6a-54ab-a142-c8b1cf79cde6"
 Mooncake = "da2b9cff-9c12-43a0-ae48-6db2b0edb7d6"
 Random = "9a3f8284-a2c9-5f02-9a11-845980a1fd5c"
+Tesseract_jll = "efd95c89-babc-5260-8753-618084eaf9d7"
 Test = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
 
 [targets]
-test = ["JSON", "Mooncake", "Random", "Test"]
+test = ["JSON", "Mooncake", "Random", "Tesseract_jll", "Test"]

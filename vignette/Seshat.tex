@@ -1109,6 +1109,17 @@ Function & What the model provides \\ \midrule
 backward pass, its backward pass; a model whose layers have no backward pass of their own is trained with Enzyme or
 Mooncake (\fn{backend}).
 
+Tesseract (\nmcite{smith2007}{Smith, 2007}), an engine of optical character recognition made for printed pages, is run
+whole instead, by its own library, in an extension Seshat loads with \fn{using Tesseract\_jll}. \fn{TesseractSegmenter()}
+is its layout analysis, which finds the blocks and lines of a page by rules, from the tab-stops the page was set with,
+not by a network (\nmcite{smith2009}{Smith, 2009}): each line has its baseline and the box around it. \fn{load\_tesseract}
+gives a \fn{TesseractRecognizer}, a model of tessdata\_best for a language or a script (\fn{"lat"}, \fn{"script/Latin"},
+or several joined by \fn{+}), downloaded the first time into the folder \fn{tesseract} of \fn{SESHAT\_MODELS}, which
+reads each line alone, cut out of the page as the box around it; \fn{load\_model} loads a \fn{.traineddata} file so.
+\fn{segment} and \fn{recognize} take both as they take Kraken's models, and give lines and texts of the same kinds, but
+neither can be fine-tuned. \fn{tesseract\_specification} reads what the file of a model holds without Tesseract: its
+version, its network when the version gives it, whether it has a lexicon, and its characters.
+
 \nmsection{How it was checked}
 A rewrite is faithful when it gives what the original gives on the same input. On 27 November 2026, finding the lines
 and reading them were run both in Julia and in Kraken on the test pages of the ICDAR 2026 Competition on Multilingual
@@ -1364,6 +1375,8 @@ of ancient commentators, in smaller writing around it, are in Greek minuscule.
 \nmref{newton1687}{Newton, I. (1687). \emph{Philosophiae naturalis principia mathematica}. Londini: Jussu Societatis Regiae ac typis Josephi Streater. The Boston Public Library's copy on the Internet Archive, \href{https://archive.org/details/philosophiaenatu00newt_0}{\color{pblue}archive.org/details/philosophiaenatu00newt\_0}; its keyboarded text, EEBO-TCP A52251, Text Creation Partnership (2003), CC0 1.0, \href{https://github.com/textcreationpartnership/A52251}{\color{pblue}github.com/textcreationpartnership/A52251}}
 \nmref{pinche2026}{Pinche, A., Clérice, T., Vlachou-Efstathiou, M., Chagué, A., Camps, J.-B., Gille Levenson, M., Brisville-Fertin, O., Boschetti, F., Fischer, F., Gervers, M., Boutreux, A., Manton, A., Gabay, S. and Ferrante, G. (2026). CATMuS Medieval 1.6.2. Kraken recognition model, CC BY 4.0. Zenodo. \nmdoi{10.5281/zenodo.21488839}}
 \nmref{pletschacher2010}{Pletschacher, S. and Antonacopoulos, A. (2010). The PAGE (Page Analysis and Ground-Truth Elements) Format Framework. In \emph{2010 20th International Conference on Pattern Recognition}, 257--260. IEEE. \nmdoi{10.1109/ICPR.2010.72}}
+\nmref{smith2007}{Smith, R. (2007). An Overview of the Tesseract OCR Engine. In \emph{Ninth International Conference on Document Analysis and Recognition (ICDAR 2007)}, 2, 629--633. IEEE. \nmdoi{10.1109/ICDAR.2007.4376991}}
+\nmref{smith2009}{Smith, R. W. (2009). Hybrid Page Layout Analysis via Tab-Stop Detection. In \emph{2009 10th International Conference on Document Analysis and Recognition}, 241--245. IEEE. \nmdoi{10.1109/ICDAR.2009.257}}
 }
 
 \nmcredit

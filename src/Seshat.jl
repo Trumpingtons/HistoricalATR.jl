@@ -37,6 +37,7 @@ export AlignedLine, align_text, write_texts, PRINT_EQUIVALENTS
 export ctc_loss, ctc_gradient, fine_tune, save_model, write_model_summary, model_record, model_specification, write_vgsl_summary, check_model, show_checks, weight_tensors, write_rules_summary
 export error_rates, transcribed_pages, compare_pages, write_comparison, write_tex, confusions, show_confusions, line_scores, show_line_scores
 export write_line_images, vision_read, line_readings
+export TesseractRecognizer, TesseractSegmenter, load_tesseract, tesseract_path, tesseract_specification
 export transcription_text, count_characters, character_kind, character_note, show_alphabet, write_alphabet
 # the gradient of fine_tune and ctc_gradient (`backend`), from ADTypes: Seshat's own backward pass or an
 # automatic differentiation
@@ -75,5 +76,6 @@ include("tex.jl")
 include("alphabet.jl")
 include("checks.jl")
 include("vision.jl")
+include("tesseract.jl")
 
 end

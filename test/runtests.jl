@@ -7,6 +7,7 @@
 # models are downloaded the first time, CATMuS Medieval from Zenodo and Kraken's default segmentation model from Kraken's repository. The gradient is
 # Seshat's own backward pass; with SESHAT_TEST_BACKENDS=true, it is also tested by automatic differentiation,
 # with Enzyme and Mooncake, which takes some minutes more, most of them compiling.
+# Tesseract's Latin model and its layout analysis are tested in tesseract.jl.
 using Seshat, Test, JSON, Random
 
 const BACKENDS = get(ENV, "SESHAT_TEST_BACKENDS", "false") == "true"
@@ -290,4 +291,5 @@ end
 				[Dict("text" => "ab", "colour" => "black"), Dict("text" => " ", "colour" => ""), Dict("text" => "cd", "colour" => "red"),
 					Dict("text" => " ", "colour" => ""), Dict("text" => "ef", "colour" => "struck")])
 	end
+	include("tesseract.jl")
 end

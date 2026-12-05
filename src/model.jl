@@ -176,9 +176,11 @@ The Kraken recognition model saved at `path`, in either of the formats Kraken sa
 its VGSL specification, codec and metadata, or a safetensors file (.safetensors, Kraken 7.2's default), whose
 recognition model, the only one of the file, is built from its VGSL specification, with its codec and metadata.
 Convolutions, max-pooling, reshape, group normalisation, bidirectional LSTMs, dropout and the output layer are read;
-another kind of layer is an error.
+another kind of layer is an error. A model of Tesseract (.traineddata) is loaded as [`load_tesseract`](@ref) loads it.
 """
 function load_model(path::AbstractString)
+	# A model of Tesseract, which Tesseract reads and runs
+	endswith(lowercase(path), ".traineddata") && return load_tesseract(path)
 	bytes = read(path)
 	if is_safetensors(bytes)
 		metadata, tensors = read_safetensors(bytes, path)
