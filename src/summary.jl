@@ -257,6 +257,7 @@ entry it lacks `nothing`:
   was trained on; and `references`, the keys of the works that describe it, in the Pollis library of references,
   separated by `; `. A published model Seshat downloads (`model_path`) is known by its checksum; a model saved after
   [`fine_tune`](@ref) by the entry `seshat` of its metadata; another file says none of these;
+- its network: `vgsl`, its VGSL specification, the layers it is built of;
 - how it reads: `model_type`; for a recognition model `normalization` (the Unicode normalization form of its texts),
   `normalize_whitespace`, `seg_type` (the kind of line it reads) and `labels` (the labels of its output, the blank left
   out); for a segmentation model `topline` (whether it finds toplines) and `kinds` (the kinds of line and region it
@@ -280,7 +281,8 @@ function model_record(model::Union{LineRecognizer, BaselineSegmenter}; name::Abs
 		"training_data" => blank_nothing(origin.training_data),
 		"references" => isempty(origin.references) ? nothing : join(origin.references, "; "),
 		"model_type" => model isa LineRecognizer ? "recognition" : "segmentation",
-		"one_channel_mode" => text("one_channel_mode"), "legacy_polygons" => flag("legacy_polygons"), "weights" => weights,
+		"vgsl" => model.vgsl, "one_channel_mode" => text("one_channel_mode"), "legacy_polygons" => flag("legacy_polygons"),
+		"weights" => weights,
 		"best_accuracy" => training.best_accuracy, "best_word_accuracy" => training.best_word_accuracy,
 		"checkpoints" => training.checkpoints, "last_train_loss" => training.last_train_loss,
 		"hyper_params" => parameters isa AbstractDict ? parameters : nothing)
