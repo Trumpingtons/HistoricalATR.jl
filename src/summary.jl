@@ -232,7 +232,7 @@ function write_rules_summary(path::AbstractString, file::AbstractString; name::A
 	sort!(classes; by = class -> class["channel"])
 	summary = Dict{String, Any}("name" => name, "model_type" => spec.task, "vgsl" => spec.vgsl,
 		"input" => Dict("height" => spec.height, "channels" => spec.channels), "labels" => labels, "classes" => classes,
-		"normalization" => spec.normalization === nothing ? nothing : string(spec.normalization))
+		"normalization" => spec.normalisation === nothing ? nothing : string(spec.normalisation))
 	if segmentation
 		summary["topline"] = spec.topline
 		summary["bounding_regions"] = spec.bounding_regions
@@ -258,7 +258,7 @@ entry it lacks `nothing`:
   separated by `; `. A published model Seshat downloads (`model_path`) is known by its checksum; a model saved after
   [`fine_tune`](@ref) by the entry `seshat` of its metadata; another file says none of these;
 - its network: `vgsl`, its VGSL specification, the layers it is built of;
-- how it reads: `model_type`; for a recognition model `normalization` (the Unicode normalization form of its texts),
+- how it reads: `model_type`; for a recognition model `normalization` (the Unicode normalisation form of its texts),
   `normalize_whitespace`, `seg_type` (the kind of line it reads) and `labels` (the labels of its output, the blank left
   out); for a segmentation model `topline` (whether it finds toplines) and `kinds` (the kinds of line and region it
   finds); `one_channel_mode` (its colour mode), `legacy_polygons` and `weights`, the number of its weights;
@@ -287,7 +287,7 @@ function model_record(model::Union{LineRecogniser, BaselineSegmenter}; name::Abs
 		"checkpoints" => training.checkpoints, "last_train_loss" => training.last_train_loss,
 		"hyper_params" => parameters isa AbstractDict ? parameters : nothing)
 	if model isa LineRecogniser
-		record["normalization"] = (form = default_normalization(model); form === nothing ? nothing : string(form))
+		record["normalization"] = (form = default_normalisation(model); form === nothing ? nothing : string(form))
 		record["normalize_whitespace"] = parameters isa AbstractDict ? get(parameters, "normalize_whitespace", nothing) : nothing
 		record["seg_type"] = text("seg_type")
 		record["labels"] = count(!isempty, model.codec)

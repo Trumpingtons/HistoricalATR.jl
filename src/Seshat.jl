@@ -78,11 +78,13 @@ include("checks.jl")
 include("vision.jl")
 include("tesseract.jl")
 
-# The names of Seshat before 0.1.11, spelt with a z, kept so that code written for them still runs
+# Seshat's names as they were first spelt, with a z, kept so that code written for them still runs; fine_tune takes
+# normalization as well as normalisation
 const recognize = recognise
 const AbstractRecognizer = AbstractRecogniser
 const LineRecognizer = LineRecogniser
 const TesseractRecognizer = TesseractRecogniser
+const default_normalization = default_normalisation
 export recognize, AbstractRecognizer, LineRecognizer, TesseractRecognizer
 
 end

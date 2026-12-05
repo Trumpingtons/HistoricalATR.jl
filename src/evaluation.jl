@@ -1,7 +1,7 @@
 # The text read on a page measured against a ground truth: the character and word error rates, and the two texts side
 # by side with what differs marked, for Pollis's Transcription panel.
 
-"""The lines `lines` as one text in Unicode's normalization form `form`, each line's runs of whitespace made one space."""
+"""The lines `lines` as one text in Unicode's normalisation form `form`, each line's runs of whitespace made one space."""
 function page_text(lines, form::Symbol)
 	texts = [strip(replace(Base.Unicode.normalize(String(l), form), r"\s+" => " ")) for l in lines]
 	join(filter(!isempty, texts), "\n")
@@ -13,7 +13,7 @@ end
 The character error rate and word error rate of the text `read` against the ground truth `truth`, each a text or a
 vector of lines: the characters (or words) to insert, delete or replace to turn the text read into the ground truth,
 their edit or Levenshtein distance, divided by the number of characters (or words) of the ground truth. Both texts are
-put in Unicode's normalization form `form` (`:NFD`, as CATMuS Medieval writes, or `:NFC`), their runs of whitespace
+put in Unicode's normalisation form `form` (`:NFD`, as CATMuS Medieval writes, or `:NFC`), their runs of whitespace
 made one space and their lines joined by a space, so that a line break counts as a space: the rates do not depend on
 where the lines were cut. Gives `cer`, `wer`, the `characters` and `words` of the ground truth, and the
 `character_errors` and `word_errors`; a rate is `nothing` when the ground truth is empty.
@@ -140,7 +140,7 @@ Writes to the JSON file at `path` the text read on each page beside its ground t
 its `name`, `cer`, `wer`, the `characters` and `words` of its ground truth and the `character_errors` and
 `word_errors` of the text read (the edits that make it the ground truth), and the `read` and `truth` texts cut into
 runs, each with its `text` and whether it is the `same` in the other text, aligned character by character at the least
-number of edits (a line break and a space being the same); and the same rates and counts of all the pages together. The texts are put in Unicode's normalization form `form`.
+number of edits (a line break and a space being the same); and the same rates and counts of all the pages together. The texts are put in Unicode's normalisation form `form`.
 `left_out`, the pages `compare_pages` leaves out, each a `(name, transcribed, lines)`, is written with them, so that
 the panel says which pages were not compared and why.
 """
@@ -168,7 +168,7 @@ end
 	confusions(read, truth; form = :NFD) -> Vector{NamedTuple}
 
 The mistakes of the text `read` against the ground truth `truth`, each a text or a vector of lines, put as
-[`error_rates`](@ref) puts them (Unicode's normalization form `form`, runs of whitespace one space, lines joined by a
+[`error_rates`](@ref) puts them (Unicode's normalisation form `form`, runs of whitespace one space, lines joined by a
 space) and aligned character by character at the least number of edits: every pair of a character of the ground truth
 (`truth`) and what was read in its place (`read`), with how many times it occurs (`count`), the most frequent first.
 A character read where the ground truth has none has `truth` empty, and a character of the ground truth read as

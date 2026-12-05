@@ -17,7 +17,7 @@ end
 	count_characters(text, form = :NFD) -> Vector{Pair{Char, Int}}
 
 The characters of `text` with how often each occurs, spaces left out, the most frequent first: the text put first in
-Unicode's normalization form `form` (`:NFD`, a letter and its marks apart, so that é is e and the combining acute
+Unicode's normalisation form `form` (`:NFD`, a letter and its marks apart, so that é is e and the combining acute
 accent; `:NFC`, as written together, é one character where Unicode has one; `:NFKD` or `:NFKC`, which also fold
 look-alike variants, such as ſ into s; or `nothing`, the text as it is).
 """
@@ -36,7 +36,7 @@ const CHARACTER_KINDS = Dict('L' => "letter", 'M' => "mark", 'N' => "digit", 'P'
 const PRIVATE_USE_CHARACTERS = Dict('\uf1ac' => ("abbreviation", "Abbreviation sign, written like “;” or “3”: b3 for -bus, q3 for -que, s3 for sed (Medieval Unicode Font Initiative, MUFI)."))
 const PRIVATE_USE_NOTE = "A character of private use, as those of the Medieval Unicode Font Initiative (MUFI) are: its meaning is given by the font, not by Unicode."
 
-# Whether a normalization form puts a letter and its marks together, where Unicode has one character for them
+# Whether a normalisation form puts a letter and its marks together, where Unicode has one character for them
 composing(form) = form in (:NFC, :NFKC)
 # The parts of a character Unicode has for a letter and its marks: the letter, then its marks; empty for any other
 function composed_parts(character::Char)
@@ -98,7 +98,7 @@ end
 	show_alphabet([io,] wanted; form = :NFD)
 
 List the characters `wanted`, pairs of a character and its count as [`count_characters`](@ref) gives them, counted in
-the normalization form `form`, one to a line: the character, its code point, its count, its kind
+the normalisation form `form`, one to a line: the character, its code point, its count, its kind
 ([`character_kind`](@ref)) and, for a character with a note ([`character_note`](@ref)), the note's number, N1, N2...
 in the order of the code points, the notes listed after the characters. A combining mark is shown on a dotted circle,
 and a character of private use, which a terminal's font cannot show, as a box.
@@ -124,7 +124,7 @@ show_alphabet(wanted; form::Union{Symbol, Nothing} = :NFD) = show_alphabet(stdou
 	write_alphabet(path, form => wanted, ...)
 	write_alphabet(path, wanted; form = :NFD)
 
-Write the characters `wanted` of one or more normalization forms, each pairs of a character and its count as
+Write the characters `wanted` of one or more normalisation forms, each pairs of a character and its count as
 [`count_characters`](@ref) gives them, to the JSON file `path`: `forms`, each with its `form` (`"NFD"`, `"NFC"`...),
 its `characters`, each with its `text`, `codepoints`, Unicode `category`, `kind` ([`character_kind`](@ref) in that
 form, its first letter a capital), `note` ([`character_note`](@ref) in that form, or null) and `count`, in the order given, and `total`, the sum of

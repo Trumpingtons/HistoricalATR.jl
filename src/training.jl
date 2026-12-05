@@ -19,7 +19,7 @@ struct TrainingLine
 end
 
 """
-The text of a line as Kraken's training data has it: in the Unicode normalization `form` (`:NFD`, `:NFC`, `:NFKD`,
+The text of a line as Kraken's training data has it: in the Unicode normalisation `form` (`:NFD`, `:NFC`, `:NFKD`,
 `:NFKC`, or `nothing` for none), every whitespace character a space, stripped, and, with `reorder`, put in display
 order, the order of the columns the network reads, by Kraken's Unicode Bidirectional Algorithm, with the base direction
 `base_direction` (`:L`, `:R`, or `nothing` for that of the first strong character), as ketos's `--reorder` and
@@ -299,7 +299,7 @@ Keywords, Kraken's defaults first, but for the size of a batch:
   the other layers, the backbone, keep their weights and take no step, and their optimiser state starts when they do.
 - `epochs = nothing`: training stops when the accuracy has not improved for `lag = 10` epochs, after at least
   `min_epochs = 0`; a number of epochs trains for that many.
-- `normalization`: the Unicode normalization of the texts (`:NFD`, `:NFC`, `:NFKD`, `:NFKC` or `nothing`); by default the
+- `normalisation`, or `normalization`: the Unicode normalisation of the texts (`:NFD`, `:NFC`, `:NFKD`, `:NFKC` or `nothing`); by default the
   model's own, from its training, as CATMuS Medieval's NFD.
 - `reorder = true`: the texts put in display order, the order of the columns the network reads, by Kraken's Unicode
   Bidirectional Algorithm (ketos's `--reorder`), as a model of Hebrew, Syriac or Arabic is trained; a text of a
@@ -335,7 +335,7 @@ function fine_tune(model::AbstractRecogniser, pages::AbstractVector{<:AbstractSt
 		learning_rate::Union{Nothing, Real} = nothing, warmup::Int = 0, schedule = :constant, cosine_epochs::Int = 10,
 		cosine_minimum::Real = 1e-6, gamma::Real = 0.1, step_size::Int = 10, plateau_factor::Real = 0.1,
 		plateau_patience::Int = 5, freeze_backbone::Int = 0, epochs::Union{Nothing, Int} = nothing, lag::Int = 10, min_epochs::Int = 0, partition::Real = 0.9,
-		normalization = default_normalization(model), reorder::Bool = true,
+		normalisation = default_normalisation(model), normalization = normalisation, reorder::Bool = true,
 		base_direction::Union{Nothing, Symbol} = nothing, resize::Symbol = :fail, augment::Bool = false,
 		rng = Random.default_rng(), verbose::Bool = true,
 		backend::ADTypes.AbstractADType = ADTypes.NoAutoDiff(), label::AbstractString = "fine-tuned", languages::AbstractString = "")
@@ -360,6 +360,7 @@ function fine_tune(model::AbstractRecogniser, pages::AbstractVector{<:AbstractSt
 		throw(ArgumentError("$(typeof(optimiser)) has no learning rate to set, warm up or schedule."))
 	learning_rate === nothing || (optimiser = Optimisers.adjust(optimiser, base))
 	check_backend(network_layers(model), backend)
+	# normalization, the name of the keyword spelt with a z, read in place of normalisation when it is given
 	form = normalization === nothing ? nothing : Symbol(normalization)
 	train, skipped = training_lines(model, pages, form; reorder, base_direction)
 	if isempty(validation)
@@ -490,7 +491,7 @@ Kraken's metadata of a model it has trained, from that of `model`, the model it 
 `epochs` (counted from 0), in place of those of its earlier training, the image mode of the training `lines` (`1` when
 every one has two shades only, else `L`), the line images of today's line extraction, and its codec and VGSL
 specification, as Kraken 7.2 keeps them in its metadata too. The parameters of the earlier training (`hyper_params`) are
-kept, with the normalization of its texts.
+kept, with the normalisation of its texts.
 """
 function trained_metadata(model::LineRecogniser, epochs, lines::Vector{TrainingLine})
 	out = copy(model.metadata)
@@ -525,8 +526,8 @@ record_training(model::LineRecogniser, epochs, lines::Vector{TrainingLine}) =
 """The codec of `model` as Kraken saves it, each text with its label (the blank, label 0, has none)."""
 codec_map(model::LineRecogniser) = Dict(code => [label - 1] for (label, code) in enumerate(model.codec) if !isempty(code))
 
-"""The Unicode normalization of the texts `model` was trained on, from its metadata, or `nothing`."""
-function default_normalization(model::LineRecogniser)
+"""The Unicode normalisation of the texts `model` was trained on, from its metadata, or `nothing`."""
+function default_normalisation(model::LineRecogniser)
 	parameters = get(model.metadata, "hyper_params", nothing)
 	parameters === nothing && return nothing
 	form = get(parameters, "normalization", nothing)

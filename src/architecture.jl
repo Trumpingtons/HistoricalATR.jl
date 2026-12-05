@@ -62,10 +62,10 @@ of the published model `name` (`:catmus_medieval`, `:default_segmentation`), rea
 its weights into it: its `task`, `"recognition"` or `"segmentation"`; its VGSL specification, `vgsl`; the `height` its
 input is scaled to (0 for none) and its `channels`; its `layers`, each with its block of the specification (`vgsl`),
 what it computes (`layer`), and whether Seshat computes it (`computed`); and for a recognition model its
-`alphabet`, the text of each output label after the blank, in the order of the labels, and its `normalization`, the
-Unicode normalization form its training texts were put in and its alphabet is written in (`:NFD`, `:NFC`, `:NFKD`,
-`:NFKC`, or `nothing` when the file names none), as [`default_normalization`](@ref) gives it for a model loaded; or for
-a segmentation model its `classes`, the kinds of object it finds by group, and `normalization` `nothing`. For a
+`alphabet`, the text of each output label after the blank, in the order of the labels, and its `normalisation`, the
+Unicode normalisation form its training texts were put in and its alphabet is written in (`:NFD`, `:NFC`, `:NFKD`,
+`:NFKC`, or `nothing` when the file names none), as [`default_normalisation`](@ref) gives it for a model loaded; or for
+a segmentation model its `classes`, the kinds of object it finds by group, and `normalisation` `nothing`. For a
 segmentation model, `class_mapping` gives the channel of the network's output of each kind of object, by group, and
 `topline` and `bounding_regions` how its lines are traced, as [`load_segmenter`](@ref) reads them.
 """
@@ -91,7 +91,7 @@ function model_specification(path::AbstractString)
 		parameters = get(meta, "hyper_params", Dict())
 	end
 	form = task == "recognition" && parameters isa AbstractDict ? get(parameters, "normalization", nothing) : nothing
-	normalization = form isa AbstractString && !isempty(form) ? Symbol(form) : nothing
+	normalisation = form isa AbstractString && !isempty(form) ? Symbol(form) : nothing
 	height, _, channels = input_shape(vgsl, path)
 	spec = strip(vgsl)
 	blocks = split(spec[2:end - 1], ' '; keepempty = false)[2:end]
@@ -111,7 +111,7 @@ function model_specification(path::AbstractString)
 	bounding = task == "segmentation" ? get(meta, "bounding_regions", nothing) : nothing
 	bounding_regions = bounding === nothing ? String[] : String.(json_value(bounding))
 	return (task = task, vgsl = vgsl, height = height, channels = channels, layers = vgsl_layer.(blocks), alphabet = alphabet,
-		normalization = normalization, classes = classes, class_mapping = class_mapping, topline = topline, bounding_regions = bounding_regions)
+		normalisation = normalisation, classes = classes, class_mapping = class_mapping, topline = topline, bounding_regions = bounding_regions)
 end
 
 model_specification(name::Symbol) = model_specification(model_path(name))

@@ -366,8 +366,8 @@ Unicode form its alphabet is written in (NFD, letters and accents apart, or NFC,
 spec = model_specification(:catmus_medieval)
 spec.vgsl                                  # the VGSL code, one block for each layer
 all(layer -> layer.computed, spec.layers)  # true: Seshat can calculate every layer
-spec.normalization                         # :NFD
-wanted = count_characters(read("transcription.txt", String), spec.normalization)
+spec.normalisation                         # :NFD
+wanted = count_characters(read("transcription.txt", String), spec.normalisation)
 filter(((c, n),) -> !(string(c) in spec.alphabet), wanted)  # characters the model can never write
 \end{verbatim}
 }
@@ -646,7 +646,7 @@ PAGE file, a \texttt{.txt} file, or a folder of them in the order of their names
 characters, leaving out spaces.
 
 It counts them in one of two ways, because Unicode can store a letter with an accent in two ways (two
-\emph{normalization forms}):
+\emph{normalisation forms}):
 \begin{itemize}
 \item \textbf{NFD} (``decomposed''): every accent or mark is a character of its own, written after its letter, as
   CATMuS Medieval writes them. So é is e followed by an accent.
@@ -1097,7 +1097,7 @@ Function & What the model provides \\ \midrule
 \fn{network\_output} & How likely each output of the network is at each point along the line \\
 \fn{decode} & The characters read from that output (greedy CTC decoding for a Kraken model) \\
 \fn{labels}, \fn{network\_layers}, \fn{with\_layers} & For training: the outputs and the characters they stand for, the layers of the network with their weights, and the model with new layers and outputs \\
-\fn{record\_training}, \fn{default\_normalization} & Optional: the record of a training kept in the model, and the Unicode form of its texts \\
+\fn{record\_training}, \fn{default\_normalisation} & Optional: the record of a training kept in the model, and the Unicode form of its texts \\
 \fn{save\_model} & A way to save it \\
 \multicolumn{2}{@{}l}{\fn{AbstractSegmenter} (a line-finding model)} \\
 \fn{segmentation\_input} & The page prepared for the network \\

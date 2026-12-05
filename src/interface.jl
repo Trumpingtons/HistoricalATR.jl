@@ -24,7 +24,7 @@ Fine-tuning (`fine_tune`, `ctc_loss`, `ctc_gradient`), which trains the network 
   adds labels or from which it removes them;
 - `with_layers(model, layers, labels)`: the model with those layers and output labels;
 - optionally `record_training(model, epochs, lines)`, the model with the record of its training (by default the model
-  as it is), and `default_normalization(model)`, the Unicode normalization of its texts (by default `nothing`).
+  as it is), and `default_normalisation(model)`, the Unicode normalisation of its texts (by default `nothing`).
 
 Saving needs `save_model(path, model)`.
 """
@@ -94,12 +94,12 @@ By default, `model` as it is.
 record_training(model::AbstractRecogniser, epochs, lines) = model
 
 """
-	default_normalization(model::AbstractRecogniser) -> Union{Symbol, Nothing}
+	default_normalisation(model::AbstractRecogniser) -> Union{Symbol, Nothing}
 
-The Unicode normalization of the texts `model` was trained on (`:NFC`, `:NFD`, `:NFKC`, `:NFKD`), or `nothing`: by
+The Unicode normalisation of the texts `model` was trained on (`:NFC`, `:NFD`, `:NFKC`, `:NFKD`), or `nothing`: by
 default `nothing`.
 """
-default_normalization(model::AbstractRecogniser) = nothing
+default_normalisation(model::AbstractRecogniser) = nothing
 
 """
 	segment_output(model::AbstractSegmenter, output, prepared, image; path = "", text_direction = "horizontal-lr")

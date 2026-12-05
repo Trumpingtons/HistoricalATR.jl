@@ -33,7 +33,7 @@ before it is used:
   the units the alphabet names beyond the last of the output layer ([`load_model`](@ref) refuses two characters given
   one unit); for a segmentation model, `classes`, the channels its kinds of object are mapped to, `outputs`, the maps of its output, and
   `classes_match`, whether those channels are 0 to `outputs - 1`, each once.
-- `normalization`: the Unicode normalization form of its alphabet (`:NFD`, `:NFC`...), or `nothing`.
+- `normalisation`: the Unicode normalisation form of its alphabet (`:NFD`, `:NFC`...), or `nothing`.
 - `coverage`, with `text` given, for a recognition model: the characters of `text` counted in that form (NFD when the
   model names none) with [`count_characters`](@ref), and those the alphabet lacks, with their counts and their share
   of the text; otherwise `nothing`.
@@ -81,10 +81,10 @@ function check_model(model::Union{LineRecogniser, BaselineSegmenter}, vgsl::Abst
 		Base.samefile(source, architecture) && vgsl_unnamed(spec) == vgsl_unnamed(model.vgsl)
 	run_height = given_height > 0 ? given_height : 120
 	expected_layers = layers_summary(expected, run_height, channels, segmentation ? 64 : 512)
-	normalization = segmentation ? nothing : default_normalization(model)
+	normalisation = segmentation ? nothing : default_normalisation(model)
 	coverage = nothing
 	if !segmentation && text !== nothing
-		form = something(normalization, :NFD)
+		form = something(normalisation, :NFD)
 		wanted = count_characters(text, form)
 		labels = Set(model.codec)
 		lacking = filter(((character, _),) -> !(string(character) in labels), wanted)
@@ -92,7 +92,7 @@ function check_model(model::Union{LineRecogniser, BaselineSegmenter}, vgsl::Abst
 			share = isempty(wanted) ? 0.0 : sum(last, lacking; init = 0) / sum(last, wanted))
 	end
 	common = (architecture = layers, architecture_matches = all(layer -> layer.matches, layers), outputs = outputs,
-		normalization = normalization, coverage = coverage, metadata = metadata_entries(model),
+		normalisation = normalisation, coverage = coverage, metadata = metadata_entries(model),
 		source = source === nothing ? nothing : String(source), same_file = same_file, expected_layers = expected_layers,
 		expected_input = (height = given_height, channels = channels))
 	if segmentation
@@ -110,7 +110,7 @@ function check_model(model::Union{LineRecogniser, BaselineSegmenter}, vgsl::Abst
 end
 
 # The entries of a model's metadata worth reading, those it has, as pairs of a key and a value: for a recognition model
-# its normalization form, whether runs of whitespace are made one space, the kind of line it reads, its colour mode and
+# its normalisation form, whether runs of whitespace are made one space, the kind of line it reads, its colour mode and
 # its best accuracy on the validation lines (from Kraken's accuracy, or the metrics fine_tune writes) with the number of
 # checkpoints it was measured at; for a segmentation model
 # whether it finds baselines or toplines and its colour mode
@@ -119,7 +119,7 @@ function metadata_entries(model::Union{LineRecogniser, BaselineSegmenter})
 	entries = Pair{String, Any}[]
 	parameters = json_value(get(metadata, "hyper_params", Dict{String, Any}()))
 	if model isa LineRecogniser
-		push!(entries, "normalization" => string(something(default_normalization(model), "none")))
+		push!(entries, "normalization" => string(something(default_normalisation(model), "none")))
 		parameters isa AbstractDict && haskey(parameters, "normalize_whitespace") && push!(entries, "normalize_whitespace" => parameters["normalize_whitespace"])
 		seg_type = get(metadata, "seg_type", nothing)
 		seg_type isa AbstractString && push!(entries, "seg_type" => seg_type)
@@ -192,7 +192,7 @@ function show_metadata(io::IO, checks)
 end
 
 # The entries of the metadata in words, and their values
-const METADATA_NAMES = Dict("normalization" => "Normalization form", "normalize_whitespace" => "Runs of whitespace made one space",
+const METADATA_NAMES = Dict("normalization" => "Normalisation form", "normalize_whitespace" => "Runs of whitespace made one space",
 	"seg_type" => "Lines read", "one_channel_mode" => "Colour mode", "best_accuracy" => "Best accuracy on the validation lines",
 	"checkpoints" => "Checkpoints of the training", "topline" => "Lines found")
 function check_metadata_text(key::AbstractString, value)
@@ -229,7 +229,7 @@ function checks_summary(checks)
 		"mismatches" => filter(layer -> !layer["matches"], layers), "compared" => layers, "layers" => length(layers) - 1, "outputs" => checks.outputs,
 		"same_file" => checks.same_file, "expected_layers" => checks.expected_layers,
 		"expected_input" => Dict("height" => checks.expected_input.height, "channels" => checks.expected_input.channels),
-		"normalization" => checks.normalization === nothing ? nothing : string(checks.normalization), "source" => checks.source,
+		"normalization" => checks.normalisation === nothing ? nothing : string(checks.normalisation), "source" => checks.source,
 		"metadata" => [Dict{String, Any}("key" => key, "value" => value) for (key, value) in checks.metadata])
 	if checks.task == "recognition"
 		summary["labels"] = checks.labels
