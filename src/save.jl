@@ -148,7 +148,7 @@ model; Kraken and [`load_model`](@ref) read it:
   codec (`codec`), its VGSL specification (`vgsl`) and Kraken's metadata (`kraken_meta`) as they now are. A model
   saved as it was read gives that file again, byte for byte.
 """
-function save_model(path::AbstractString, model::LineRecognizer)
+function save_model(path::AbstractString, model::LineRecogniser)
 	extension = lowercase(splitext(path)[2])
 	extension == ".safetensors" && return save_safetensors(path, model)
 	extension == ".mlmodel" || throw(ArgumentError("save_model writes a .safetensors or .mlmodel file, not $(repr(basename(path)))."))
@@ -163,7 +163,7 @@ writes it: one model, under the prefix it was read with (a new one, as Kraken's,
 metadata Kraken's (`_kraken_min_version`, `_tasks`, `_model`, then the model's own, with its codec and VGSL
 specification as they now are).
 """
-function save_safetensors(path::AbstractString, model::LineRecognizer)
+function save_safetensors(path::AbstractString, model::LineRecogniser)
 	prefix = isempty(model.prefix) ? string(UUIDs.uuid4()) : model.prefix
 	metadata = Dict{String, Any}(model.metadata)
 	tasks = get(metadata, "model_type", ["recognition"])
@@ -182,7 +182,7 @@ end
 Writes the Kraken recognition model `model`, read from a Core ML file, to `path` as a Core ML file: that file, with the
 weights of its network, its output labels, its codec, its VGSL specification and Kraken's metadata as they now are.
 """
-function save_coreml(path::AbstractString, model::LineRecognizer)
+function save_coreml(path::AbstractString, model::LineRecogniser)
 	root = view(model.file, 1:length(model.file))
 	labels = length(model.codec)
 	codec = codec_map(model)

@@ -24,7 +24,7 @@ end
 		font_path = "", right_to_left = false)
 
 Writes the text read on the pages of a document to the LaTeX file at `path`, for XeLaTeX or Tectonic: `pages`, the
-`Page`s read, and `predictions`, the lines read on each (`recognize`, and `ink_colours`). Each page is a section named
+`Page`s read, and `predictions`, the lines read on each (`recognise`, and `ink_colours`). Each page is a section named
 after its image, and each line of the page a line of the section, in Unicode's normalization form NFC, so that a font
 draws a letter with its mark as one glyph where it has one. A word in red ink is set in red (`\\textcolor{rubric}`),
 and a word struck through in red is struck through with a red line (`\\redstrike`, with the package ulem). The text is

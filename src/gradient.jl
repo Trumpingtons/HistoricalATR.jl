@@ -14,7 +14,7 @@ The labels of `text` in the codec of `model`, as Kraken's codec encodes a traini
 text of the codec of more than one character that starts there, else the character alone. A character the codec does
 not have is an error.
 """
-function encode(model::AbstractRecognizer, text::AbstractString)
+function encode(model::AbstractRecogniser, text::AbstractString)
 	labels = Dict(code => label - 1 for (label, code) in enumerate(Seshat.labels(model)) if !isempty(code))
 	longer = sort([code for code in keys(labels) if length(code) > 1]; by = length, rev = true)
 	out = Int[]
@@ -387,7 +387,7 @@ function add!(a, b)
 	a
 end
 
-function check_batch(model::AbstractRecognizer, lines, texts)
+function check_batch(model::AbstractRecogniser, lines, texts)
 	length(lines) == length(texts) || throw(ArgumentError("$(length(lines)) lines for $(length(texts)) texts"))
 	isempty(lines) && throw(ArgumentError("No lines to compute the loss on."))
 end
@@ -409,7 +409,7 @@ The loss of Kraken's training of `model` on the batch of `lines` (prepared line 
 network's output, summed over the lines, as Kraken 7.2 computes it with PyTorch on a batch padded to its widest line,
 the network in evaluation mode (without dropout). A line whose text cannot be aligned with its output adds 0.
 """
-function ctc_loss(model::AbstractRecognizer, lines::AbstractVector{<:AbstractMatrix{<:Real}}, texts::AbstractVector{<:AbstractString})
+function ctc_loss(model::AbstractRecogniser, lines::AbstractVector{<:AbstractMatrix{<:Real}}, texts::AbstractVector{<:AbstractString})
 	check_batch(model, lines, texts)
 	layers = Tuple(network_layers(model))
 	xs = padded_lines(lines)
@@ -430,7 +430,7 @@ itself). The gradient of the network is computed, the lines on Julia's threads, 
 Seshat's own backward pass, written by hand for every layer; or an automatic differentiation, through
 DifferentiationInterface: `AutoEnzyme()` (Enzyme) or `AutoMooncake()` (with Mooncake loaded).
 """
-function ctc_gradient(model::AbstractRecognizer, lines::AbstractVector{<:AbstractMatrix{<:Real}}, texts::AbstractVector{<:AbstractString};
+function ctc_gradient(model::AbstractRecogniser, lines::AbstractVector{<:AbstractMatrix{<:Real}}, texts::AbstractVector{<:AbstractString};
 		backend::ADTypes.AbstractADType = ADTypes.NoAutoDiff())
 	check_batch(model, lines, texts)
 	layers = Tuple(network_layers(model))

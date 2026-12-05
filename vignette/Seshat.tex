@@ -149,7 +149,7 @@ Models & \fn{load\_segmenter}, \fn{load\_model} & The two models, downloaded onc
 Lines & \fn{segment}, \fn{write\_alto}, \fn{write\_page\_xml} & The lines and blocks of text of a page image, each line with its baseline and outline, in reading order, saved as an ALTO or PAGE file as Kraken saves it \\
 Page file & \fn{read\_page}, \fn{read\_image}, \fn{page\_files} & The image and lines of an ALTO or PAGE file, each line with its baseline, outline and transcription, read as Kraken reads them (the image is also looked for in the folder above); and the pages of a document, a single file or the files of a folder in the order of their names, numbers in names taken as numbers \\
 Line image & \fn{cut\_line}, \fn{prepare\_line} & Each line cut out along its outline, straightened along its baseline, made grey, scaled to the model's height and padded, ready for the network \\
-Text & \fn{probabilities}, \fn{decode}, \fn{recognize}, \fn{write\_predictions} & How likely each character is at each column of the line; the text, taking the most likely character at each column (greedy CTC decoding); the text of every line of a page, read on several processor cores; and a JSON file of the lines and the text read \\
+Text & \fn{probabilities}, \fn{decode}, \fn{recognise}, \fn{write\_predictions} & How likely each character is at each column of the line; the text, taking the most likely character at each column (greedy CTC decoding); the text of every line of a page, read on several processor cores; and a JSON file of the lines and the text read \\
 Ink & \fn{word\_colours}, \fn{ink\_colour}, \fn{ink\_colours}, \fn{cut\_columns}, \fn{write\_texts}, \fn{write\_tex} & The colour of the ink of each word, red, black or black crossed out in red, measured on the colour image of the line, while the line is read or afterwards for a whole page; the columns of the line image where the network read each letter; and the text read written word by word into the page's ALTO or PAGE file, with red and crossed-out words marked, or into a LaTeX file \\
 Measuring & \fn{error\_rates}, \fn{write\_comparison} & The share of characters and of words read wrongly, against a transcription made by hand (the \emph{ground truth}); and a JSON file of each page's text read beside its ground truth, lined up letter by letter, with what differs marked \\
 Ground truth & \fn{align\_text}, \fn{write\_texts} & A transcription of a page without its line breaks, such as an edition or a typed text, cut into the page's lines by lining it up with a model's reading; and the texts of the lines written into the page's ALTO or PAGE file \\
@@ -162,7 +162,7 @@ Description & \fn{write\_model\_summary}, \fn{model\_record} & A JSON descriptio
 Seshat is installed from its repository, with \texttt{Pkg.add(url =
 "https://github.com/Trumpingtons/Seshat.jl")}. Started with \texttt{julia -t auto}, Julia uses every processor core to
 read the lines and to train. A page that already has an ALTO or PAGE file with its lines is read from it,
-\texttt{recognize(model, read\_page("folio\_12r.xml"))}; a page image alone has its lines found first:
+\texttt{recognise(model, read\_page("folio\_12r.xml"))}; a page image alone has its lines found first:
 {\small\begin{verbatim}
 using Seshat
 
@@ -172,7 +172,7 @@ s = segment(segmenter, image; path = "folio_12r.jpg")
 write_alto("folio_12r.alto.xml", s)
 
 model = load_model(:catmus_medieval)
-for p in recognize(model, image, s.lines)
+for p in recognise(model, image, s.lines)
     println(p.id, ": ", p.text)
 end
 
@@ -187,7 +187,7 @@ the order of their names, folio 2r before folio 10r, and \fn{read\_page} finds e
 the folder above, as when the ground truth is kept in a folder of its own:
 {\small\begin{verbatim}
 for file in page_files("ms758/ground_truth"; extensions = (".xml",))
-    predictions = recognize(model, read_page(file))
+    predictions = recognise(model, read_page(file))
     write_texts(file, splitext(file)[1] * ".transcription.xml", predictions)
 end
 \end{verbatim}
@@ -434,7 +434,7 @@ left. Seshat, as Kraken, needs the direction twice, and takes it in two settings
 \item \fn{segment}'s \texttt{text\_direction}, for finding the lines: \texttt{"horizontal-lr"} (the default),
   \texttt{"horizontal-rl"}, \texttt{"vertical-lr"} or \texttt{"vertical-rl"}, whether the lines run across the page or
   down it, and whether they and the blocks of text are taken from the left or from the right;
-\item \fn{recognize}'s \texttt{base\_direction}, for putting the characters of each line in reading order:
+\item \fn{recognise}'s \texttt{base\_direction}, for putting the characters of each line in reading order:
   \texttt{:L} (left to right), \texttt{:R} (right to left) or \texttt{nothing}, each line by its first strong
   character.
 \end{itemize}
@@ -478,7 +478,7 @@ Digits, punctuation, spaces and the marks written over or under a letter have no
 decides where a stretch of text in the other direction goes, and where the weak and neutral characters at its ends go.
 
 \nmsub{Automatic (by the First Strong Character)}
-With \texttt{base\_direction = nothing}, the default of \fn{recognize}, each line gets its own base direction: the
+With \texttt{base\_direction = nothing}, the default of \fn{recognise}, each line gets its own base direction: the
 direction of its first strong character, digits, punctuation and spaces passed over (rules P2 and P3 of the Unicode
 Bidirectional Algorithm), or left to right when it has none. The algorithm is applied to the characters in the order
 the network gives them, from left to right on the page, so the first strong character is the leftmost. A line in the
@@ -506,7 +506,7 @@ of the Unicode Bidirectional Algorithm (UAX \#9, after Unicode 17.0.0, without r
 puts each transcription in display order before training on it, and \texttt{kraken ocr} puts the text read back in
 reading order, each character keeping its columns and confidence (both with \texttt{-{}-reorder}, on by default, and
 the base direction of \texttt{-{}-base-dir}: \texttt{L}, \texttt{R} or \texttt{auto}). Seshat does both, with Kraken's
-version rewritten rule by rule, and its tables of Unicode 17.0.0 (the module \texttt{Seshat.Bidi}). \fn{recognize}
+version rewritten rule by rule, and its tables of Unicode 17.0.0 (the module \texttt{Seshat.Bidi}). \fn{recognise}
 puts each line read in reading order, each character keeping its columns and confidence, and \fn{fine\_tune} puts each
 transcription in display order before training on it, both with \texttt{reorder = true}, the default, and
 \texttt{base\_direction}: \texttt{:L}, \texttt{:R} or \texttt{nothing} (ketos's \texttt{auto}, the direction of the
@@ -568,7 +568,7 @@ mkpath("mirrored")
 FileIO.save("mirrored/folio_12r.jpg", reverse(FileIO.load("folio_12r.jpg"); dims = 2))
 s = segment(segmenter, read_image("mirrored/folio_12r.jpg"); path = "mirrored/folio_12r.jpg")
 write_alto("folio_12r.alto.xml", s)
-predictions = recognize(model, read_page("folio_12r.alto.xml"); base_direction = :L)
+predictions = recognise(model, read_page("folio_12r.alto.xml"); base_direction = :L)
 \end{verbatim}
 }
 \noindent Pollis's Transcription panel does this for every page of a document with the choice \emph{Mirror Writing}
@@ -595,15 +595,15 @@ of the ink of each word it reads, on the colour image of the line that it cuts o
   red, in a band across the letters that crosses at least half the columns of its black ink and is at most 0.3 of its
   height.
 \end{itemize}
-\fn{recognize} does this by default on a page in colour (\texttt{colours = true}): each result then holds
+\fn{recognise} does this by default on a page in colour (\texttt{colours = true}): each result then holds
 \texttt{colours}, \texttt{:red}, \texttt{:black} or \texttt{:none} for each character, and \fn{write\_predictions}
 writes each line's text as \texttt{runs}, stretches of one colour. The colour is measured on the image, not read, so
 faded red, a tint over the whole photograph, a red initial touching a word or a red underline can mislead it.
-\fn{ink\_colours} measures the same colours afterwards, for results of \fn{recognize} with \texttt{colours = false}. It
+\fn{ink\_colours} measures the same colours afterwards, for results of \fn{recognise} with \texttt{colours = false}. It
 cuts each line out of the page image again, as for reading it, and measures its words on the columns where the network
 read their characters (kept in each result's \texttt{steps}), without reading the line again. The text is thus read
 once, and its colours can be measured as often as wanted with another \texttt{red\_share}; the colours are those
-\fn{recognize} gives.
+\fn{recognise} gives.
 
 \fn{write\_texts} writes the text read into the page's ALTO or PAGE file word by word, as Kraken writes a page it has
 read (\texttt{serialization.py} and its templates). Each word, and each run of spaces, gets its box and its outline,
@@ -688,7 +688,7 @@ changes, a line break and a space counting as the same, and the rates of each pa
 with the letters and words of the ground truth and how many of each were read wrongly. This
 is the file Pollis's Transcription panel shows side by side.
 {\small\begin{verbatim}
-text_read = [p.text for p in recognize(model, page)]
+text_read = [p.text for p in recognise(model, page)]
 truth = [line.text for line in read_page("folio_12r.gt.xml").lines]
 rates = error_rates(text_read, truth)        # rates.cer, rates.wer
 write_comparison("comparison.json", [("folio_12r.jpg", text_read, truth)])
@@ -1085,13 +1085,13 @@ it started from with \texttt{label} after a colon (\texttt{catmus-medieval-1.6.2
 and the languages given with \texttt{languages}. \fn{model\_record} reads it.
 
 \nmsection{Models of other kinds}
-\fn{recognize}, \fn{fine\_tune} and \fn{segment} work with any model that answers a short list of questions Seshat asks
-of it (its \emph{interface}). Kraken's models, in either of its formats, are \fn{LineRecognizer} and
+\fn{recognise}, \fn{fine\_tune} and \fn{segment} work with any model that answers a short list of questions Seshat asks
+of it (its \emph{interface}). Kraken's models, in either of its formats, are \fn{LineRecogniser} and
 \fn{BaselineSegmenter}.
 
 \begin{valuetable}{@{}P{38mm} L@{}}
 Function & What the model provides \\ \midrule
-\multicolumn{2}{@{}l}{\fn{AbstractRecognizer} (a reading model)} \\
+\multicolumn{2}{@{}l}{\fn{AbstractRecogniser} (a reading model)} \\
 \fn{line\_image} & The line image cut out and prepared as the model reads it, or \fn{nothing} for a line it cannot read \\
 \fn{network\_input} & That image as its network takes it, a matrix (height, width) \\
 \fn{network\_output} & How likely each output of the network is at each point along the line \\
@@ -1113,10 +1113,10 @@ Tesseract (\nmcite{smith2007}{Smith, 2007}), an engine of optical character reco
 whole instead, by its own library, in an extension Seshat loads with \fn{using Tesseract\_jll}. \fn{TesseractSegmenter()}
 is its layout analysis, which finds the blocks and lines of a page by rules, from the tab-stops the page was set with,
 not by a network (\nmcite{smith2009}{Smith, 2009}): each line has its baseline and the box around it. \fn{load\_tesseract}
-gives a \fn{TesseractRecognizer}, a model of tessdata\_best for a language or a script (\fn{"lat"}, \fn{"script/Latin"},
+gives a \fn{TesseractRecogniser}, a model of tessdata\_best for a language or a script (\fn{"lat"}, \fn{"script/Latin"},
 or several joined by \fn{+}), downloaded the first time into the folder \fn{tesseract} of \fn{SESHAT\_MODELS}, which
 reads each line alone, cut out of the page as the box around it; \fn{load\_model} loads a \fn{.traineddata} file so.
-\fn{segment} and \fn{recognize} take both as they take Kraken's models, and give lines and texts of the same kinds, but
+\fn{segment} and \fn{recognise} take both as they take Kraken's models, and give lines and texts of the same kinds, but
 neither can be fine-tuned. \fn{tesseract\_specification} reads what the file of a model holds without Tesseract: its
 version, its network when the version gives it, whether it has a lexicon, and its characters.
 
@@ -1139,7 +1139,7 @@ Julia & Julia 1.13.3 (1.13.4 for the gradient and the steps of AdamW), NNlib.jl 
 What & How close \\ \midrule
 Page files & \fn{read\_page} gives all 7,059 lines the same identifier, baseline, outline and transcription as Kraken's \texttt{XMLPage} \\
 Line images & On the 706 lines whose images Kraken saved, the same line cut out and the same input to the network, to the pixel \\
-Text & \fn{recognize} reads the same text as Kraken's \texttt{rpred} on all 7,059 lines, including the one line Kraken leaves empty; 1,152 seconds on 8 threads \\
+Text & \fn{recognise} reads the same text as Kraken's \texttt{rpred} on all 7,059 lines, including the one line Kraken leaves empty; 1,152 seconds on 8 threads \\
 Finding the lines & From the 91 page images, the same 6,924 lines as \texttt{blla.segment}, with the same baselines, outlines, blocks and reading order, to the pixel \\
 Loss and gradient & On the two drawn lines, as one batch: the loss 18.6386299 against PyTorch's 18.6385670, a difference of 0.0000034 of its size; the gradient of each of CATMuS Medieval's 34 groups of weights within a few millionths of its largest value (0.0000037 for the middle one), and 0.000030 in the first convolution, which adds up over every pixel of the lines. The same holds for the backward pass written by hand, for Enzyme and for Mooncake \\
 Two steps of AdamW & On the two lines, one step after the other, with a weight decay of 0.01: the lengths (norms) of the gradients before they are cut down, 197.0978 and 350.3734 (350.3733 with Enzyme), against PyTorch's 197.0919 and 350.3677; the change of every weight within 0.00012 of the largest change in its group (0.00015 with Enzyme) \\
@@ -1155,7 +1155,7 @@ it back. With \texttt{SESHAT\_TEST\_BACKENDS=true}, the gradients by Enzyme and 
 PyTorch's too.
 
 \nmsub{The character error rate of CATMuS Medieval on the test pages}
-Since \fn{recognize} reads the same text as Kraken, it scores as Kraken does. Scored as the competition scores (the
+Since \fn{recognise} reads the same text as Kraken, it scores as Kraken does. Scored as the competition scores (the
 transcription of each line with its words joined by single spaces, in NFD, the lines of each language counted
 together):
 \begin{valuetable}{@{}L >{\raggedleft\arraybackslash}p{30mm} >{\raggedleft\arraybackslash}p{30mm}@{}}

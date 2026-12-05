@@ -96,19 +96,19 @@ function struck(red_rows::Vector{Int}, black_rows::Vector{Int}, red_columns::Set
 end
 
 """
-	cut_columns(model::AbstractRecognizer, cut, steps, first, last) -> UnitRange{Int}
+	cut_columns(model::AbstractRecogniser, cut, steps, first, last) -> UnitRange{Int}
 
 The columns of the line image `cut` (bands, width, height) under the steps `first` to `last` (which may fall between
 two steps) of the network's output, of `steps` in all. By default the steps are spread evenly over the width of `cut`.
 """
-function cut_columns(model::AbstractRecognizer, cut::Array{UInt8, 3}, steps::Integer, first::Real, last::Real)
+function cut_columns(model::AbstractRecogniser, cut::Array{UInt8, 3}, steps::Integer, first::Real, last::Real)
 	width = size(cut, 2)
 	clamp(floor(Int, (first - 1) * width / steps) + 1, 1, width):clamp(ceil(Int, last * width / steps), 1, width)
 end
 
 # Kraken's line image is the cut line scaled to the model's height and padded with 16 columns on each side, and the
 # network's steps are spread evenly over that image (see `line_image`)
-function cut_columns(model::LineRecognizer, cut::Array{UInt8, 3}, steps::Integer, first::Real, last::Real)
+function cut_columns(model::LineRecogniser, cut::Array{UInt8, 3}, steps::Integer, first::Real, last::Real)
 	width, height = size(cut, 2), size(cut, 3)
 	scaled = trunc(Int, width * model.height / height)
 	padded = scaled + 32
@@ -124,7 +124,7 @@ steps, `:red`, `:black` or `:struck` (`ink_colour`): each word, a run of charact
 after the character read before it to halfway before the one read after it, and its colour given to each of its
 characters; a space is `:none`.
 """
-function word_colours(model::AbstractRecognizer, cut::Array{UInt8, 3}, steps::Integer, characters::Vector{Character};
+function word_colours(model::AbstractRecogniser, cut::Array{UInt8, 3}, steps::Integer, characters::Vector{Character};
 		red_share::Real = 0.5)
 	colours = fill(:none, length(characters))
 	paper = paper_colour(cut)
@@ -155,13 +155,13 @@ end
 """
 	ink_colours(model, page, predictions; red_share = 0.5) -> Vector{Prediction}
 
-The `predictions` that `model` read on the lines of `page` (`recognize` with `colours = false`), each with the colour
-of the ink of its words, measured on the page image in colour as `recognize` measures it by default (`word_colours`):
+The `predictions` that `model` read on the lines of `page` (`recognise` with `colours = false`), each with the colour
+of the ink of its words, measured on the page image in colour as `recognise` measures it by default (`word_colours`):
 each line is cut out of the image again, as for reading it, and its words measured on the columns where the network
 read their characters, without reading the line again. A word is red when at least `red_share` of its ink is red. A
 line not read, or a page in grey, keeps `:none`. The lines are measured on Julia's threads.
 """
-function ink_colours(model::AbstractRecognizer, page::Page, predictions::AbstractVector{Prediction}; red_share::Real = 0.5)
+function ink_colours(model::AbstractRecogniser, page::Page, predictions::AbstractVector{Prediction}; red_share::Real = 0.5)
 	length(predictions) == length(page.lines) || throw(ArgumentError("$(length(predictions)) predictions for $(length(page.lines)) lines"))
 	0 < red_share <= 1 || throw(ArgumentError("red_share is above 0 and at most 1, not $red_share."))
 	image = read_image(page.image)

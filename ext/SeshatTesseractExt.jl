@@ -3,7 +3,7 @@
 # each line read alone in the page segmentation mode of the model (7, a single line; 13, a raw line).
 module SeshatTesseractExt
 
-using Seshat: Seshat, TesseractRecognizer, TesseractSegmenter, TextLine, Region, Segmentation, Prediction, Character
+using Seshat: Seshat, TesseractRecogniser, TesseractSegmenter, TextLine, Region, Segmentation, Prediction, Character
 using Tesseract_jll: libtesseract
 
 # The levels of Tesseract's page iterators (PageIteratorLevel)
@@ -142,7 +142,7 @@ function read_characters(api::Ptr{Cvoid})
 end
 
 """The predictions of `lines` with indices `range`, read by a Tesseract of its own, which cannot be shared between threads."""
-function read_lines(model::TesseractRecognizer, image::Array{UInt8, 3}, lines::AbstractVector{TextLine}, range)
+function read_lines(model::TesseractRecogniser, image::Array{UInt8, 3}, lines::AbstractVector{TextLine}, range)
 	_, width, height = size(image)
 	with_api() do api
 		started = @ccall libtesseract.TessBaseAPIInit3(api::Ptr{Cvoid}, model.datapath::Cstring, join(model.languages, '+')::Cstring)::Cint
@@ -163,7 +163,7 @@ function read_lines(model::TesseractRecognizer, image::Array{UInt8, 3}, lines::A
 	end
 end
 
-function Seshat.tesseract_recognize(model::TesseractRecognizer, image::Array{UInt8, 3}, lines::AbstractVector{TextLine})
+function Seshat.tesseract_recognise(model::TesseractRecogniser, image::Array{UInt8, 3}, lines::AbstractVector{TextLine})
 	isempty(lines) && return Prediction[]
 	# The lines shared among Julia's threads, each part read by a Tesseract of its own
 	parts = collect(Iterators.partition(eachindex(lines), cld(length(lines), Threads.nthreads())))

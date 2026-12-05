@@ -235,9 +235,9 @@ aligned = align_text(model, page, read("p024.txt", String); restore = "æÆ")
 write_texts("p024.alto.xml", "p024.gt.xml", aligned)
 ```
 """
-function align_text(model::AbstractRecognizer, image, lines::Vector{TextLine}, transcription::AbstractString;
+function align_text(model::AbstractRecogniser, image, lines::Vector{TextLine}, transcription::AbstractString;
 		equivalents = PRINT_EQUIVALENTS, restore = "", exclude::Union{Nothing, Regex} = nothing, max_cer::Real = 0.15)
-	readings = [p.text for p in recognize(model, image, lines)]
+	readings = [p.text for p in recognise(model, image, lines)]
 	a = collect(collapsed(transcription))
 	n = length(a)
 	b, joins, spans = joined_readings(readings, equivalents)
@@ -276,7 +276,7 @@ function align_text(model::AbstractRecognizer, image, lines::Vector{TextLine}, t
 	out
 end
 
-align_text(model::AbstractRecognizer, page::Page, transcription::AbstractString; kwargs...) =
+align_text(model::AbstractRecogniser, page::Page, transcription::AbstractString; kwargs...) =
 	align_text(model, read_image(page.image), page.lines, transcription; kwargs...)
 
 """

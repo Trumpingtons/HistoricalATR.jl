@@ -85,7 +85,7 @@ function model_path(name::Symbol)
 end
 
 """
-	load_model(name::Symbol) -> LineRecognizer
+	load_model(name::Symbol) -> LineRecogniser
 
 The published model `name` (`:catmus_medieval`), downloaded the first time.
 """

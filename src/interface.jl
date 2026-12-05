@@ -1,10 +1,10 @@
 # The interface of the models Seshat reads: what a recognition model and a segmentation model each provide, so
-# that recognize, fine_tune and segment work with any kind of model that implements it. Kraken's models, read from
-# either of the formats Kraken saves (Core ML and safetensors), are LineRecognizer and BaselineSegmenter, named before
+# that recognise, fine_tune and segment work with any kind of model that implements it. Kraken's models, read from
+# either of the formats Kraken saves (Core ML and safetensors), are LineRecogniser and BaselineSegmenter, named before
 # 0.2.8 KrakenRecognizer and KrakenSegmenter.
 
 """
-	AbstractRecognizer
+	AbstractRecogniser
 
 A text recognition model. A kind of model implements:
 
@@ -28,7 +28,7 @@ Fine-tuning (`fine_tune`, `ctc_loss`, `ctc_gradient`), which trains the network 
 
 Saving needs `save_model(path, model)`.
 """
-abstract type AbstractRecognizer end
+abstract type AbstractRecogniser end
 
 """
 	AbstractSegmenter
@@ -43,14 +43,14 @@ A layout analysis model, which finds the text lines and regions of a page. A kin
 abstract type AbstractSegmenter end
 
 """
-	line_image(model::AbstractRecognizer, cut) -> image or nothing
+	line_image(model::AbstractRecogniser, cut) -> image or nothing
 
 The line image `cut` (bands, width, height) prepared as `model` reads it, or `nothing` for a line it cannot read.
 """
 function line_image end
 
 """
-	network_input(model::AbstractRecognizer, image) -> Matrix{Float32}
+	network_input(model::AbstractRecogniser, image) -> Matrix{Float32}
 
 The prepared line image `image` (from `line_image`) as the network of `model` takes it (height, width).
 """
@@ -65,41 +65,41 @@ blank first) at each step along the line (columns); for a segmentation model, wh
 function network_output end
 
 """
-	labels(model::AbstractRecognizer) -> Vector{String}
+	labels(model::AbstractRecogniser) -> Vector{String}
 
 The text of each output label of `model`, `""` for the blank, label 0, the first.
 """
 function labels end
 
 """
-	network_layers(model::AbstractRecognizer) -> Vector{Any}
+	network_layers(model::AbstractRecogniser) -> Vector{Any}
 
 The layers of the network of `model`, in order, each holding its weights.
 """
 function network_layers end
 
 """
-	with_layers(model::AbstractRecognizer, layers, labels) -> AbstractRecognizer
+	with_layers(model::AbstractRecogniser, layers, labels) -> AbstractRecogniser
 
 `model` with the network `layers` and the output labels `labels`, as fine-tuning changes them.
 """
 function with_layers end
 
 """
-	record_training(model::AbstractRecognizer, epochs, lines) -> AbstractRecognizer
+	record_training(model::AbstractRecogniser, epochs, lines) -> AbstractRecogniser
 
 `model` with the record of the training that made it: the `epochs` of `fine_tune`'s report and the training `lines`.
 By default, `model` as it is.
 """
-record_training(model::AbstractRecognizer, epochs, lines) = model
+record_training(model::AbstractRecogniser, epochs, lines) = model
 
 """
-	default_normalization(model::AbstractRecognizer) -> Union{Symbol, Nothing}
+	default_normalization(model::AbstractRecogniser) -> Union{Symbol, Nothing}
 
 The Unicode normalization of the texts `model` was trained on (`:NFC`, `:NFD`, `:NFKC`, `:NFKD`), or `nothing`: by
 default `nothing`.
 """
-default_normalization(model::AbstractRecognizer) = nothing
+default_normalization(model::AbstractRecogniser) = nothing
 
 """
 	segment_output(model::AbstractSegmenter, output, prepared, image; path = "", text_direction = "horizontal-lr")

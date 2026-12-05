@@ -36,7 +36,7 @@ function Base.show(io::IO, s::Segmentation)
 	print(io, "Segmentation(", s.width, "×", s.height, ", ", length(s.lines), " lines, ", length(s.regions), " regions)")
 end
 
-"""The lines of `segmentation` as a `Page`, which `recognize` reads."""
+"""The lines of `segmentation` as a `Page`, which `recognise` reads."""
 Page(s::Segmentation) = Page(s.image, s.width, s.height, s.lines)
 
 """

@@ -1,6 +1,6 @@
 # Tesseract's models and its layout analysis behind Seshat's interface: a model of tessdata_best, Tesseract's most
 # accurate models, one for each language and one for each script, reads lines as a recognition model does
-# (TesseractRecognizer), and Tesseract's layout analysis, which finds the lines by rules, not by a network, finds them as
+# (TesseractRecogniser), and Tesseract's layout analysis, which finds the lines by rules, not by a network, finds them as
 # a segmentation model does (TesseractSegmenter). What can be read without Tesseract is here: the models, downloaded
 # once, and what their files say. Running them needs Tesseract itself, Tesseract_jll, which the extension
 # SeshatTesseractExt calls when it is loaded (`using Tesseract_jll`).
@@ -9,21 +9,21 @@
 const TESSDATA_BEST = "https://raw.githubusercontent.com/tesseract-ocr/tessdata_best/e12c65a915945e4c28e237a9b52bc4a8f39a0cec"
 
 """
-	TesseractRecognizer
+	TesseractRecogniser
 
 A model of Tesseract that reads lines: the `languages` of its models, each a model of tessdata_best named as Tesseract
 names it (`"lat"`, `"deu_latf"`, `"script/Latin"`), read together when there are several, as `lat+eng`; the folder of
 their `.traineddata` files, `datapath`; and `page_segmentation`, Tesseract's page segmentation mode for a line, 7 (a
-single line of text) by default. Made by [`load_tesseract`](@ref); run by `recognize` once Tesseract_jll is loaded.
+single line of text) by default. Made by [`load_tesseract`](@ref); run by `recognise` once Tesseract_jll is loaded.
 """
-struct TesseractRecognizer <: AbstractRecognizer
+struct TesseractRecogniser <: AbstractRecogniser
 	languages::Vector{String}
 	datapath::String
 	page_segmentation::Int
 end
 
-function Base.show(io::IO, model::TesseractRecognizer)
-	print(io, "TesseractRecognizer(", repr(join(model.languages, '+')), ")")
+function Base.show(io::IO, model::TesseractRecogniser)
+	print(io, "TesseractRecogniser(", repr(join(model.languages, '+')), ")")
 end
 
 """
@@ -74,8 +74,8 @@ function tesseract_path(language::AbstractString)
 end
 
 """
-	load_tesseract(languages = "eng"; page_segmentation = 7) -> TesseractRecognizer
-	load_tesseract(path::AbstractString) -> TesseractRecognizer
+	load_tesseract(languages = "eng"; page_segmentation = 7) -> TesseractRecogniser
+	load_tesseract(path::AbstractString) -> TesseractRecogniser
 
 A model of Tesseract that reads lines: the models of tessdata_best for `languages`, one name or several joined by `+`
 (`"lat"`, `"lat+ita"`, `"script/Latin"`), downloaded the first time; or the model of a `.traineddata` file at `path`.
@@ -87,17 +87,17 @@ function load_tesseract(languages::AbstractString = "eng"; page_segmentation::In
 		isfile(languages) || throw(ArgumentError("There is no file $(languages)."))
 		folder, name = dirname(abspath(languages)), splitext(basename(languages))[1]
 		# A model of a script lies in the folder script of the models
-		basename(folder) == "script" && return TesseractRecognizer(["script/" * name], dirname(folder), page_segmentation)
-		return TesseractRecognizer([name], folder, page_segmentation)
+		basename(folder) == "script" && return TesseractRecogniser(["script/" * name], dirname(folder), page_segmentation)
+		return TesseractRecogniser([name], folder, page_segmentation)
 	end
 	names = String.(strip.(split(languages, '+')))
 	any(isempty, names) && throw(ArgumentError("Name a model of tessdata_best, such as \"lat\", or several joined by +."))
 	foreach(tesseract_path, names)
-	TesseractRecognizer(names, tesseract_folder(), page_segmentation)
+	TesseractRecogniser(names, tesseract_folder(), page_segmentation)
 end
 
 """The path of each model of `model`."""
-tesseract_files(model::TesseractRecognizer) = [joinpath(model.datapath, language * ".traineddata") for language in model.languages]
+tesseract_files(model::TesseractRecogniser) = [joinpath(model.datapath, language * ".traineddata") for language in model.languages]
 
 """
 The parts of a `.traineddata` file, by their number in Tesseract's table of contents (17, the LSTM network; 19, its
@@ -128,14 +128,14 @@ function tesseract_part(path::AbstractString, range::UnitRange{Int})
 end
 
 """
-	tesseract_specification(model::TesseractRecognizer) -> Vector of NamedTuple
+	tesseract_specification(model::TesseractRecogniser) -> Vector of NamedTuple
 
 What the file of each model of `model` says of it, without Tesseract: its `language`, `file` and `bytes`; its
 `version`, the string Tesseract writes in it, as `4.00.00alpha:lat:synth20170629`, and its `vgsl`, the VGSL
 specification of its network when the version gives it, else `nothing`; whether it holds an LSTM network (`lstm`) and
 a `lexicon`, the list of the words its reading prefers; and its `characters`, those its network writes.
 """
-function tesseract_specification(model::TesseractRecognizer)
+function tesseract_specification(model::TesseractRecogniser)
 	map(zip(model.languages, tesseract_files(model))) do (language, file)
 		parts = tesseract_parts(file)
 		version = haskey(parts, 23) ? String(tesseract_part(file, parts[23])) : ""
@@ -163,20 +163,21 @@ function require_tesseract()
 end
 
 # Run by the extension SeshatTesseractExt
-function tesseract_recognize end
+function tesseract_recognise end
 function tesseract_segment end
 
 """
-	recognize(model::TesseractRecognizer, image, lines) -> Vector{Prediction}
+	recognise(model::TesseractRecogniser, image, lines) -> Vector{Prediction}
 
-The text Tesseract reads on each of `lines` of `image`: each line cut out as Kraken cuts it (`cut_line`), straightened
-along its baseline, and read alone, its characters in the order Tesseract gives them, each with its confidence and,
-for `first` and `last`, the columns of the line image it lies in. A line that cannot be cut gives an empty prediction.
-Needs Tesseract_jll, loaded.
+The text Tesseract reads on each of `lines` of `image`: each line cut out as the box around its boundary or, for a line
+without one, around its baseline with a margin of a third of its length, at most 40 pixels, above it and a third of
+that below, as it lies on the page, not straightened, and read alone; its characters in the order Tesseract gives
+them, each with its confidence and, for `first` and `last`, the columns of the box it lies in. A line whose box is
+empty gives an empty prediction. Needs Tesseract_jll, loaded.
 """
-function recognize(model::TesseractRecognizer, image::Array{UInt8, 3}, lines::AbstractVector{TextLine}; kwargs...)
+function recognise(model::TesseractRecogniser, image::Array{UInt8, 3}, lines::AbstractVector{TextLine}; kwargs...)
 	require_tesseract()
-	tesseract_recognize(model, image, lines)
+	tesseract_recognise(model, image, lines)
 end
 
 """

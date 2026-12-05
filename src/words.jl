@@ -9,11 +9,11 @@
 The column of the line image `cut` (bands, width, height) at the step `step` (from 1) of the network's output, of
 `steps` in all, as a distance along the baseline: by default the steps spread evenly over the width of `cut`.
 """
-step_position(model::AbstractRecognizer, cut::Array{UInt8, 3}, steps::Integer, step::Integer) =
+step_position(model::AbstractRecogniser, cut::Array{UInt8, 3}, steps::Integer, step::Integer) =
 	clamp(round(Int, (step - 1) * size(cut, 2) / steps), 0, size(cut, 2) - 1)
 
 # Kraken's `_scale_val`: the step scaled to the network's input, less its padding of 16 columns, scaled to the line image
-function step_position(model::LineRecognizer, cut::Array{UInt8, 3}, steps::Integer, step::Integer)
+function step_position(model::LineRecogniser, cut::Array{UInt8, 3}, steps::Integer, step::Integer)
 	width, height = size(cut, 2), size(cut, 3)
 	padded = trunc(Int, width * model.height / height) + 32
 	net_scale, in_scale = padded / steps, width / (padded - 32)
@@ -177,7 +177,7 @@ out of the line's outline where its characters were read, and each character wit
 Beyond Kraken, a word in red ink (`:red`) is red, and one struck through in red (`:struck`) is struck through: in ALTO,
 a `String` naming the `TextStyle` `red_ink` (`FONTCOLOR="FF0000"`) in `STYLEREFS`, or with `STYLE="strikethrough"`;
 in PAGE, a `Word` with a `TextStyle` of `textColour="red"` or `strikethrough="true"`. Everything else of the file is
-kept; the predictions are those of the lines of `source`, read by [`recognize`](@ref), which gives each character its
+kept; the predictions are those of the lines of `source`, read by [`recognise`](@ref), which gives each character its
 position along the baseline as Kraken does; a line without them, or without an outline, gets its text in one `String`
 (ALTO) or its `TextEquiv` alone (PAGE). With `image`, the file names that image instead.
 """

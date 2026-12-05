@@ -8,10 +8,10 @@ using Tesseract_jll
 	specification = only(tesseract_specification(model))
 	@test (specification.language, specification.version, specification.lstm, specification.lexicon, length(specification.characters)) ==
 		("lat", "4.00.00alpha:lat:synth20170629", true, true, 98)
-	@test load_model(tesseract_path("lat")) isa TesseractRecognizer
+	@test load_model(tesseract_path("lat")) isa TesseractRecogniser
 	image = read_image(joinpath(DATA, "tesseract_print.png"))
 	segmentation = segment(TesseractSegmenter(), image)
-	predictions = recognize(model, image, segmentation.lines)
+	predictions = recognise(model, image, segmentation.lines)
 	# All as printed but the capital I of Isaaco, which the model takes for a one in Latin Modern (for an l at 300 dots
 	# per inch)
 	@test [p.text for p in predictions] ==

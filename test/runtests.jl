@@ -19,7 +19,7 @@ const DATA = joinpath(@__DIR__, "data")
 const FIXTURES = JSON.parsefile(joinpath(DATA, "fixtures.json"))
 
 """A recognition model of no network, whose steps spread evenly over the line image: the default `cut_columns`."""
-struct DrawnRecognizer <: Seshat.AbstractRecognizer end
+struct DrawnRecogniser <: Seshat.AbstractRecogniser end
 
 points(v) = v === nothing ? nothing : [(Int(p[1]), Int(p[2])) for p in v]
 
@@ -113,7 +113,7 @@ end
 			@test isapprox(vec(maximum(probs; dims = 1)), Float64.(l["peaks"]); atol = 1e-4)
 		end
 		lines = [TextLine(l["id"], points(l["baseline"]), points(l["boundary"]), "") for l in FIXTURES["lines"]]
-		@test [p.text for p in recognize(model, page, lines)] == [l["text"] for l in FIXTURES["lines"]]
+		@test [p.text for p in recognise(model, page, lines)] == [l["text"] for l in FIXTURES["lines"]]
 	end
 
 	@testset "a transcription without line breaks cut into the lines, and written into ALTO and PAGE files" begin
@@ -285,7 +285,7 @@ end
 		cut[:, 111:130, 5:15] .= UInt8[50, 40, 30]
 		cut[:, 108:132, 9:10] .= UInt8[190, 50, 40]
 		characters = [Character(t, s, s, 0.9f0) for (t, s) in (("a", 8), ("b", 12), (" ", 22), ("c", 33), ("d", 37), (" ", 47), ("e", 58), ("f", 62))]
-		colours = word_colours(DrawnRecognizer(), cut, 75, characters)
+		colours = word_colours(DrawnRecogniser(), cut, 75, characters)
 		@test (colours, Seshat.colour_runs(Prediction("l", "ab cd ef", characters, colours))) ==
 			([:black, :black, :none, :red, :red, :none, :struck, :struck],
 				[Dict("text" => "ab", "colour" => "black"), Dict("text" => " ", "colour" => ""), Dict("text" => "cd", "colour" => "red"),

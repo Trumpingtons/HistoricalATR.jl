@@ -23,7 +23,7 @@ model = load_model(:catmus_medieval)
 write_model_summary("catmus_medieval.model.json", model; name = "CATMuS Medieval 1.6.2", source = model_path(:catmus_medieval))
 ```
 """
-function write_model_summary(path::AbstractString, model::LineRecognizer; name::AbstractString = "", checks = nothing,
+function write_model_summary(path::AbstractString, model::LineRecogniser; name::AbstractString = "", checks = nothing,
 		source::Union{Nothing, AbstractString} = nothing)
 	summary = model_summary(model, name)
 	summary["record"] = model_record(model; name, source, weights = summary["weights"])
@@ -141,7 +141,7 @@ function vgsl_network(blocks::Vector{VGSLBlock}, channels::Int, height::Int, wid
 end
 
 """The description of `model` that `write_model_summary` writes, as a dictionary."""
-function model_summary(model::LineRecognizer, name::AbstractString)
+function model_summary(model::LineRecogniser, name::AbstractString)
 	layers = layers_summary(model.layers, model.height, model.channels, 512)
 	labels = [label_summary(index - 1, text) for (index, text) in enumerate(model.codec)]
 	Dict("name" => name, "model_type" => "recognition", "vgsl" => model.vgsl,
@@ -176,7 +176,7 @@ model = load_model(:catmus_medieval)
 foreach(t -> println(rpad(t.name, 36), join(t.shape, " × ")), weight_tensors(model))
 ```
 """
-function weight_tensors(model::Union{LineRecognizer, BaselineSegmenter})
+function weight_tensors(model::Union{LineRecogniser, BaselineSegmenter})
 	tensors = NamedTuple{(:name, :shape, :dtype, :count), Tuple{String, Vector{Int}, String, Int}}[]
 	add(name, shape) = push!(tensors, (name = name, shape = collect(Int, shape), dtype = "F32", count = prod(shape)))
 	for (block, layer) in zip(vgsl_blocks(model.vgsl, "the model"), model.layers)
@@ -266,7 +266,7 @@ entry it lacks `nothing`:
   to check it, `checkpoints`, the times they were measured, `last_train_loss`, the loss on the training lines at the
   last of them, and `hyper_params`, every setting of its training as its metadata keeps it.
 """
-function model_record(model::Union{LineRecognizer, BaselineSegmenter}; name::AbstractString = "",
+function model_record(model::Union{LineRecogniser, BaselineSegmenter}; name::AbstractString = "",
 		source::Union{Nothing, AbstractString} = nothing, weights = nothing)
 	metadata = model.metadata
 	sha = source === nothing ? "" : bytes2hex(open(SHA.sha256, source))
@@ -280,13 +280,13 @@ function model_record(model::Union{LineRecognizer, BaselineSegmenter}; name::Abs
 		"base_model" => blank_nothing(origin.base_model), "languages" => blank_nothing(origin.languages),
 		"training_data" => blank_nothing(origin.training_data),
 		"references" => isempty(origin.references) ? nothing : join(origin.references, "; "),
-		"model_type" => model isa LineRecognizer ? "recognition" : "segmentation",
+		"model_type" => model isa LineRecogniser ? "recognition" : "segmentation",
 		"vgsl" => model.vgsl, "one_channel_mode" => text("one_channel_mode"), "legacy_polygons" => flag("legacy_polygons"),
 		"weights" => weights,
 		"best_accuracy" => training.best_accuracy, "best_word_accuracy" => training.best_word_accuracy,
 		"checkpoints" => training.checkpoints, "last_train_loss" => training.last_train_loss,
 		"hyper_params" => parameters isa AbstractDict ? parameters : nothing)
-	if model isa LineRecognizer
+	if model isa LineRecogniser
 		record["normalization"] = (form = default_normalization(model); form === nothing ? nothing : string(form))
 		record["normalize_whitespace"] = parameters isa AbstractDict ? get(parameters, "normalize_whitespace", nothing) : nothing
 		record["seg_type"] = text("seg_type")

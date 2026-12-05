@@ -61,7 +61,7 @@ The characters read on `line` of `image`, none where Kraken emits an empty recor
 cannot cut (outside the image, or a baseline shorter than 5 pixels), and one whose image is empty or of a single shade;
 with them, the line image cut out and the number of steps of the network's output, or `nothing` when none was read.
 """
-function read_line(model::AbstractRecognizer, image::Array{UInt8, 3}, line::TextLine)
+function read_line(model::AbstractRecogniser, image::Array{UInt8, 3}, line::TextLine)
 	unread = (Character[], nothing)
 	line.boundary === nothing && return unread
 	cut = try
@@ -96,13 +96,13 @@ function logical_order(characters::Vector{Character}, base_direction::Union{Noth
 end
 
 """
-	recognize(model, image, lines; reorder = true, base_direction = nothing, colours = true, red_share = 0.5)
+	recognise(model, image, lines; reorder = true, base_direction = nothing, colours = true, red_share = 0.5)
 		-> Vector{Prediction}
-	recognize(model, page::Page; ...) -> Vector{Prediction}
-	recognize(model, path; ...) -> Vector{Prediction}
+	recognise(model, page::Page; ...) -> Vector{Prediction}
+	recognise(model, path; ...) -> Vector{Prediction}
 
 The text of each of `lines` (text lines with their baselines and boundaries) of `image` (bands, width, height), read by
-`model`, any `AbstractRecognizer`: each line cut out along its baseline and boundary, prepared for the network
+`model`, any `AbstractRecogniser`: each line cut out along its baseline and boundary, prepared for the network
 (`line_image`, `network_input`), read by it (`network_output`) and decoded (`decode`); with a Kraken model, as Kraken
 reads it, decoded greedily. With `reorder`, the line is put in logical order, the order of reading, by Kraken's
 Unicode Bidirectional Algorithm, as `kraken ocr` does by default (`--reorder`), which a line of Hebrew, Syriac or
@@ -115,7 +115,7 @@ ink is red; with `colours = false`, `ink_colours` measures them afterwards. A li
 prediction. With a `page` or the `path`
 of its ALTO or PAGE file, the lines of that page, on its image. The lines are read on Julia's threads.
 """
-function recognize(model::AbstractRecognizer, image::Array{UInt8, 3}, lines::AbstractVector{TextLine}; reorder::Bool = true,
+function recognise(model::AbstractRecogniser, image::Array{UInt8, 3}, lines::AbstractVector{TextLine}; reorder::Bool = true,
 		base_direction::Union{Nothing, Symbol} = nothing, colours::Bool = true, red_share::Real = 0.5)
 	base_direction in (nothing, :L, :R) || throw(ArgumentError("base_direction is :L, :R or nothing, not $(repr(base_direction))."))
 	0 < red_share <= 1 || throw(ArgumentError("red_share is above 0 and at most 1, not $red_share."))
@@ -132,9 +132,9 @@ function recognize(model::AbstractRecognizer, image::Array{UInt8, 3}, lines::Abs
 	predictions
 end
 
-recognize(model::AbstractRecognizer, page::Page; kwargs...) = recognize(model, read_image(page.image), page.lines; kwargs...)
+recognise(model::AbstractRecogniser, page::Page; kwargs...) = recognise(model, read_image(page.image), page.lines; kwargs...)
 
-recognize(model::AbstractRecognizer, path::AbstractString; kwargs...) = recognize(model, read_page(path); kwargs...)
+recognise(model::AbstractRecogniser, path::AbstractString; kwargs...) = recognise(model, read_page(path); kwargs...)
 
 """
 	write_predictions(path, page, predictions)

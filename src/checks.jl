@@ -55,7 +55,7 @@ checks = check_model(model; text = transcription_text("ground_truth"), source = 
 show_checks(checks)
 ```
 """
-function check_model(model::Union{LineRecognizer, BaselineSegmenter}, vgsl::AbstractString = model.vgsl; text::Union{AbstractString, Nothing} = nothing,
+function check_model(model::Union{LineRecogniser, BaselineSegmenter}, vgsl::AbstractString = model.vgsl; text::Union{AbstractString, Nothing} = nothing,
 		source::Union{AbstractString, Nothing} = nothing, architecture::Union{AbstractString, Nothing} = nothing)
 	described = "the VGSL specification checked"
 	spec = String(strip(vgsl))
@@ -114,11 +114,11 @@ end
 # its best accuracy on the validation lines (from Kraken's accuracy, or the metrics fine_tune writes) with the number of
 # checkpoints it was measured at; for a segmentation model
 # whether it finds baselines or toplines and its colour mode
-function metadata_entries(model::Union{LineRecognizer, BaselineSegmenter})
+function metadata_entries(model::Union{LineRecogniser, BaselineSegmenter})
 	metadata = model.metadata
 	entries = Pair{String, Any}[]
 	parameters = json_value(get(metadata, "hyper_params", Dict{String, Any}()))
-	if model isa LineRecognizer
+	if model isa LineRecogniser
 		push!(entries, "normalization" => string(something(default_normalization(model), "none")))
 		parameters isa AbstractDict && haskey(parameters, "normalize_whitespace") && push!(entries, "normalize_whitespace" => parameters["normalize_whitespace"])
 		seg_type = get(metadata, "seg_type", nothing)

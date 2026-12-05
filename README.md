@@ -32,7 +32,7 @@ s = segment(segmenter, image; path = "folio_12r.jpg")
 write_alto("folio_12r.alto.xml", s)
 
 model = load_model(:catmus_medieval)
-for p in recognize(model, image, s.lines)
+for p in recognise(model, image, s.lines)
     println(p.id, ": ", p.text)
 end
 
